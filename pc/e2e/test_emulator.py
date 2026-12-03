@@ -185,16 +185,22 @@ def test_05b_keypad_works_during_a_call():
              or "STATE_ACTIVE" in sh("dumpsys", "telecom") or "ACTIVE" in sh("dumpsys", "telecom"),
              timeout=20, what="appel actif")
     time.sleep(2)
-    for keycode in ("8", "9", "18"):  # KEYCODE_1, KEYCODE_2, KEYCODE_POUND
-        sh("input", "keyevent", keycode)
+    sh("logcat", "-c")
+    # Vraies touches matérielles (console de l'émulateur), comme le clavier du J36.
+    # (« input keyevent » ne passe pas par le même chemin que le vrai clavier.)
+    for key in ("KEY_1", "KEY_2", "KEY_3"):
+        adb.run("emu", "event", "send", f"EV_KEY:{key}:1")
+        adb.run("emu", "event", "send", f"EV_KEY:{key}:0")
         time.sleep(1.2)
     text = screen_text().replace(" ", "")
     telecom = sh("dumpsys", "telecom")
+    log = sh("logcat", "-d", "-s", "QinCallKeys:*")
+    print(log)
     adb.run("emu", "gsm", "cancel", number)
     sh("input", "keyevent", "6")
     time.sleep(2)
     sh("input", "keyevent", "3")
-    assert "12#" in text or telecom.count("DTMF") >= 3, f"écran : {text[:400]}"
+    assert "123" in text or telecom.count("DTMF") >= 3, f"écran : {text[:400]}\njournal : {log[-1500:]}"
 
 
 def test_06_install_app_from_pc_is_allowed():

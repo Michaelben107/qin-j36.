@@ -105,6 +105,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           disk-size: 3G
+          enable-hw-keyboard: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics
           script: cd pc && python -m pytest -v e2e
 

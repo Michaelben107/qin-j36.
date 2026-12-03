@@ -6,6 +6,7 @@ import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.telecom.TelecomManager;
+import android.util.Log;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -29,7 +30,13 @@ public class CallKeysService extends AccessibilityService {
             "dialpad", "keypad", "clavier", "pavé", "numérique", "מקלדת", "לוח מקשים", "键盘", "拨号盘",
     };
 
+    private static final String TAG = "QinCallKeys";
     private final Handler handler = new Handler(Looper.getMainLooper());
+
+    @Override
+    protected void onServiceConnected() {
+        Log.i(TAG, "service actif");
+    }
     private int pendingKey = 0;
 
     @Override
@@ -44,20 +51,28 @@ public class CallKeysService extends AccessibilityService {
     @Override
     protected boolean onKeyEvent(KeyEvent e) {
         String digit = digitFor(e.getKeyCode());
-        if (digit == null || !inCall()) return false;
+        if (digit == null) return false;
+        boolean call = inCall();
+        if (e.getAction() == KeyEvent.ACTION_DOWN) Log.i(TAG, "touche " + digit + " appel=" + call);
+        if (!call) return false;
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
             if (e.getRepeatCount() > 0) return true;
-            if (press(digit)) return true;
+            if (press(digit)) {
+                Log.i(TAG, "pavé : " + digit);
+                return true;
+            }
             // Pavé fermé : on l'ouvre, puis on réessaie un instant après.
             if (openDialpad()) {
+                Log.i(TAG, "pavé ouvert");
                 pendingKey = e.getKeyCode();
                 handler.postDelayed(() -> {
                     String d = digitFor(pendingKey);
-                    if (d != null) press(d);
+                    if (d != null) Log.i(TAG, "pavé (après ouverture) : " + d + " " + press(d));
                     pendingKey = 0;
                 }, 300);
                 return true;
             }
+            Log.w(TAG, "écran d'appel introuvable");
             return false;
         }
         // ACTION_UP : on avale aussi le relâchement des touches qu'on a traitées
