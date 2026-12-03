@@ -103,8 +103,10 @@ def test_subprocess_runner_missing_binary():
 
 
 def test_subprocess_runner_real_command():
-    r = adbmod.subprocess_runner([sys.executable, "-c", "print('bonjour é')"], 10)
-    assert r.ok and r.out == "bonjour é"
+    # adb renvoie toujours de l'UTF-8 brut (même sous Windows) : on imite ça
+    code = "import sys; sys.stdout.buffer.write('bonjour é שלום'.encode('utf-8'))"
+    r = adbmod.subprocess_runner([sys.executable, "-c", code], 10)
+    assert r.ok and r.out == "bonjour é שלום"
 
 
 def test_subprocess_runner_timeout():
