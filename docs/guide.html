@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qin J36 – Gardien : guide d'installation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --tekhelet:#23408E; --tekhelet-dark:#1A3170; --tekhelet-soft:#E8EDF8;
+    --stone:#F3F5F9; --ink:#16203A; --muted:#5C6478; --line:#E2E6EF;
+    --gold:#D4AF37; --green:#1F8A5B; --amber-soft:#FBF1DF; --amber-line:#EBD3A6;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:"Rubik","Segoe UI","Arial Hebrew",system-ui,sans-serif;
+    color:var(--ink); background:var(--stone); line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:760px;margin:0 auto;padding:0 20px}
+  [dir="rtl"]{text-align:right}
+
+  /* --- top bar / language --- */
+  .bar{position:sticky;top:0;z-index:20;background:rgba(243,245,249,.86);backdrop-filter:blur(8px);
+       border-bottom:1px solid var(--line)}
+  .bar .wrap{display:flex;align-items:center;justify-content:space-between;height:56px}
+  .brand{font-weight:600;font-size:15px;color:var(--tekhelet);letter-spacing:.2px}
+  .langs{display:flex;gap:4px}
+  .langs button{font:inherit;font-size:13px;font-weight:500;border:none;background:transparent;
+       color:var(--muted);padding:6px 11px;border-radius:8px;cursor:pointer;transition:.15s}
+  .langs button:hover{background:var(--tekhelet-soft);color:var(--tekhelet)}
+  .langs button[aria-selected="true"]{background:var(--tekhelet);color:#fff}
+
+  /* --- hero --- */
+  .hero{background:linear-gradient(170deg,var(--tekhelet),var(--tekhelet-dark));color:#fff;
+        padding:48px 0 52px;text-align:center}
+  .seal{width:120px;height:120px;margin:0 auto 22px}
+  .hero h1{font-size:30px;font-weight:600;letter-spacing:.2px}
+  .hero p{font-size:16px;opacity:.82;margin-top:10px;max-width:30em;margin-inline:auto}
+
+  /* --- download --- */
+  .dl{margin:-28px auto 0;position:relative;z-index:5}
+  .dl .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px;
+       box-shadow:0 10px 30px rgba(22,32,58,.08);text-align:center}
+  .dl h2{font-size:18px;font-weight:600;margin-bottom:6px}
+  .dl .need{font-size:13.5px;color:var(--muted);margin-bottom:16px}
+  .btn{display:inline-flex;align-items:center;gap:9px;background:var(--tekhelet);color:#fff;
+       font:inherit;font-size:15px;font-weight:600;border:none;border-radius:11px;
+       padding:13px 26px;cursor:pointer;text-decoration:none;transition:.15s}
+  .btn:hover{background:var(--tekhelet-dark)}
+  .btn.disabled{background:#AEB9D6;pointer-events:none}
+  .dl .hint{font-size:12.5px;color:#A3AABD;margin-top:12px}
+
+  /* --- sections --- */
+  section{padding:34px 0}
+  h2.title{font-size:21px;font-weight:600;margin-bottom:4px}
+  .sub{color:var(--muted);font-size:14.5px;margin-bottom:22px}
+
+  .steps{display:flex;flex-direction:column;gap:14px}
+  .step{display:flex;gap:16px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+  .num{flex:0 0 32px;height:32px;border-radius:16px;background:var(--tekhelet);color:#fff;
+       font-weight:600;display:flex;align-items:center;justify-content:center;font-size:15px}
+  .step h3{font-size:16px;font-weight:600;margin-bottom:3px}
+  .step p{font-size:14px;color:#44506B}
+  .step p b{color:var(--ink);font-weight:600}
+
+  .note{background:var(--amber-soft);border:1px solid var(--amber-line);border-radius:12px;padding:16px 18px;
+        font-size:14px;color:#6B4A10}
+  .note b{color:#4A3208}
+
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:560px){.two{grid-template-columns:1fr}}
+  .box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+  .box h3{font-size:15px;font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+  .box ul{list-style:none;display:flex;flex-direction:column;gap:7px}
+  .box li{font-size:13.5px;color:#44506B;padding-inline-start:22px;position:relative}
+  .box li::before{content:"";position:absolute;inset-inline-start:0;top:8px;width:7px;height:7px;border-radius:2px}
+  .yes li::before{background:var(--green)}
+  .no li::before{background:#C2492F}
+
+  .faq details{background:#fff;border:1px solid var(--line);border-radius:12px;padding:2px 18px;margin-bottom:10px}
+  .faq summary{font-weight:500;font-size:14.5px;padding:14px 0;cursor:pointer;list-style:none}
+  .faq summary::-webkit-details-marker{display:none}
+  .faq summary::after{content:"+";float:inline-end;color:var(--tekhelet);font-weight:600}
+  [dir="rtl"] .faq summary::after{float:left}
+  .faq details[open] summary::after{content:"–"}
+  .faq p{font-size:13.5px;color:#44506B;padding:0 0 16px}
+
+  footer{text-align:center;padding:30px 0 40px;color:#A3AABD;font-size:12.5px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<div class="bar"><div class="wrap">
+  <span class="brand">Qin J36 · <span data-t="brandGuard">Gardien</span></span>
+  <div class="langs" role="tablist">
+    <button role="tab" data-lang="fr" aria-selected="true">FR</button>
+    <button role="tab" data-lang="en" aria-selected="false">EN</button>
+    <button role="tab" data-lang="he" aria-selected="false">עב</button>
+  </div>
+</div></div>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="seal" aria-hidden="true">
+      <svg viewBox="0 0 120 120" width="120" height="120">
+        <circle cx="60" cy="60" r="56" fill="rgba(255,255,255,.08)"/>
+        <circle cx="60" cy="60" r="56" fill="none" stroke="var(--gold)" stroke-width="2.6"/>
+        <circle cx="60" cy="60" r="48" fill="none" stroke="var(--gold)" stroke-width="1"/>
+        <g stroke="var(--gold)" stroke-width="1.5" id="ticks"></g>
+        <text x="60" y="60" text-anchor="middle" dominant-baseline="central"
+              font-family="Rubik, sans-serif" font-size="34" font-weight="600" fill="var(--gold)">כשר</text>
+      </svg>
+    </div>
+    <h1 data-t="heroTitle">Rendre un Qin J36 cachère</h1>
+    <p data-t="heroSub">Une application gratuite pour transformer un téléphone Qin J36 en appareil filtré : sans navigateur, avec seulement les applications que vous choisissez.</p>
+  </div>
+</header>
+
+<div class="dl wrap">
+  <div class="card">
+    <h2 data-t="dlTitle">Télécharger l'application</h2>
+    <p class="need" data-t="dlNeed">Il vous faut : un ordinateur Windows, un câble USB, et le téléphone. Environ 15 minutes.</p>
+    <a id="dlBtn" class="btn" href="#" data-t="dlBtn">Télécharger</a>
+    <p class="hint" data-t="dlHint">Fichier QinKosher-J36.zip — décompressez-le avant de l'ouvrir.</p>
+  </div>
+</div>
+
+<section class="wrap">
+  <h2 class="title" data-t="stepsTitle">Installation, étape par étape</h2>
+  <p class="sub" data-t="stepsSub">À faire une seule fois, sur le téléphone à préparer.</p>
+  <div class="steps" id="steps"></div>
+</section>
+
+<section class="wrap">
+  <div class="note" data-t="resetNote"></div>
+</section>
+
+<section class="wrap">
+  <h2 class="title" data-t="whatTitle">Ce que fait l'application</h2>
+  <p class="sub" data-t="whatSub">Elle gère les applications du téléphone. Elle ne touche pas à la ligne ni à la carte SIM.</p>
+  <div class="two">
+    <div class="box yes"><h3 data-t="doesTitle">✓ Elle fait</h3><ul id="does"></ul></div>
+    <div class="box no"><h3 data-t="dontTitle">✕ Elle ne fait pas</h3><ul id="dont"></ul></div>
+  </div>
+</section>
+
+<section class="wrap faq">
+  <h2 class="title" data-t="faqTitle">Questions fréquentes</h2>
+  <p class="sub">&nbsp;</p>
+  <div id="faq"></div>
+</section>
+
+<footer><div class="wrap"><span data-t="foot">Application gratuite. Partagez-la librement.</span></div></footer>
+
+<script>
+const DOWNLOAD_URL = ""; // ← Collez ici le lien de téléchargement du fichier QinKosher-J36.zip
+
+const S = {
+  fr:{ dir:"ltr", brandGuard:"Gardien",
+    heroTitle:"Rendre un Qin J36 cachère",
+    heroSub:"Une application gratuite pour transformer un téléphone Qin J36 en appareil filtré : sans navigateur, avec seulement les applications que vous choisissez.",
+    dlTitle:"Télécharger l'application",
+    dlNeed:"Il vous faut : un ordinateur Windows, un câble USB, et le téléphone. Environ 15 minutes.",
+    dlBtn:"Télécharger", dlSoon:"Lien bientôt disponible",
+    dlHint:"Fichier QinKosher-J36.zip — décompressez-le avant de l'ouvrir.",
+    stepsTitle:"Installation, étape par étape",
+    stepsSub:"À faire une seule fois, sur le téléphone à préparer.",
+    steps:[
+      ["Réinitialiser le téléphone","Remettez le téléphone à zéro (paramètres d'usine) et <b>n'ajoutez aucun compte Google</b>."],
+      ["Activer le débogage USB","Paramètres › À propos du téléphone › appuyez <b>7 fois</b> sur « Numéro de version ». Puis Options pour les développeurs › activez « Débogage USB »."],
+      ["Ouvrir l'application sur le PC","Décompressez QinKosher-J36.zip, ouvrez le dossier et lancez <b>QinKosher.exe</b>."],
+      ["Brancher le téléphone","Reliez le téléphone au PC par le câble. Sur l'écran du téléphone, appuyez sur <b>Autoriser</b>."],
+      ["Installer le Gardien","Cliquez sur « Installer le Gardien » et <b>choisissez un code PIN</b>. Notez-le bien."],
+      ["Connecter les comptes","Sur le téléphone, connectez maintenant Gmail, WhatsApp, Waze… puis dans l'appli, choisissez les applications visibles."],
+      ["Verrouiller","Cliquez sur « Verrouiller le téléphone ». C'est terminé."]
+    ],
+    resetNote:"<b>À retenir.</b> Après le verrouillage, pour ajouter ou enlever une application, il faut ouvrir l'appli « Gardien » sur le téléphone, taper le code PIN, puis rebrancher au PC. N'oubliez jamais le code PIN.",
+    whatTitle:"Ce que fait l'application", whatSub:"Elle gère les applications du téléphone. Elle ne touche pas à la ligne ni à la carte SIM.",
+    doesTitle:"✓ Elle fait", dontTitle:"✕ Elle ne fait pas",
+    does:["Cache les navigateurs : les liens web ne s'ouvrent pas","Bloque l'installation d'applications depuis le téléphone","Empêche la réinitialisation et le mode développeur","Laisse les touches marcher pendant un appel","Interface en hébreu, français et anglais"],
+    dont:["Ne modifie pas l'IMEI du téléphone","Ne débloque pas une carte SIM cachère","Ne remplace pas une approbation officielle","Ne fonctionne pas sans l'étape sur ordinateur"],
+    faqTitle:"Questions fréquentes",
+    faq:[
+      ["Faut-il payer quelque chose ?","Non. L'application est gratuite. Vous pouvez la donner à qui vous voulez."],
+      ["Ça marche sur un autre téléphone que le Qin J36 ?","L'application est faite et testée pour le Qin J36. Elle peut marcher sur d'autres téléphones Android, mais ce n'est pas garanti."],
+      ["Ma carte SIM cachère va-t-elle marcher dedans ?","Ça dépend de votre ligne, pas de cette application. Certaines cartes marchent dans tout téléphone ; d'autres sont bloquées sur un appareil précis. Demandez à votre opérateur."],
+      ["J'ai oublié le code PIN, que faire ?","Sans le code, on ne peut plus modifier le téléphone. Il faut le réinitialiser et tout recommencer. Notez le code en lieu sûr."]
+    ],
+    foot:"Application gratuite. Partagez-la librement."
+  },
+  en:{ dir:"ltr", brandGuard:"Guardian",
+    heroTitle:"Make a Qin J36 kosher",
+    heroSub:"A free app that turns a Qin J36 phone into a filtered device: no browser, only the apps you choose.",
+    dlTitle:"Download the app",
+    dlNeed:"You need: a Windows computer, a USB cable, and the phone. About 15 minutes.",
+    dlBtn:"Download", dlSoon:"Link coming soon",
+    dlHint:"File QinKosher-J36.zip — unzip it before opening.",
+    stepsTitle:"Setup, step by step",
+    stepsSub:"Done once, on the phone you're preparing.",
+    steps:[
+      ["Factory reset the phone","Reset the phone to factory settings and <b>don't add any Google account</b>."],
+      ["Turn on USB debugging","Settings › About phone › tap <b>Build number 7 times</b>. Then Developer options › turn on “USB debugging”."],
+      ["Open the app on the PC","Unzip QinKosher-J36.zip, open the folder and run <b>QinKosher.exe</b>."],
+      ["Connect the phone","Plug the phone into the PC with the cable. On the phone screen, tap <b>Allow</b>."],
+      ["Install the Guardian","Click “Install the Guardian” and <b>choose a PIN</b>. Write it down."],
+      ["Sign in to accounts","On the phone, sign in to Gmail, WhatsApp, Waze… then in the app, choose the visible apps."],
+      ["Lock","Click “Lock the phone”. Done."]
+    ],
+    resetNote:"<b>Remember.</b> After locking, to add or remove an app you must open the “Guardian” app on the phone, enter the PIN, then reconnect to the PC. Never forget the PIN.",
+    whatTitle:"What the app does", whatSub:"It manages the phone's apps. It does not touch the line or the SIM card.",
+    doesTitle:"✓ It does", dontTitle:"✕ It doesn't",
+    does:["Hides browsers: web links won't open","Blocks installing apps from the phone","Prevents factory reset and developer mode","Keeps the keypad working during a call","Interface in Hebrew, French and English"],
+    dont:["Doesn't change the phone's IMEI","Doesn't unblock a kosher SIM card","Doesn't replace an official approval","Doesn't work without the computer step"],
+    faqTitle:"Frequently asked questions",
+    faq:[
+      ["Do I have to pay anything?","No. The app is free. You can give it to anyone."],
+      ["Does it work on a phone other than the Qin J36?","The app is built and tested for the Qin J36. It may work on other Android phones, but it's not guaranteed."],
+      ["Will my kosher SIM work in it?","That depends on your line, not on this app. Some cards work in any phone; others are locked to a specific device. Ask your carrier."],
+      ["I forgot the PIN, what now?","Without the code, the phone can't be changed. You have to reset it and start over. Keep the code somewhere safe."]
+    ],
+    foot:"Free app. Share it freely."
+  },
+  he:{ dir:"rtl", brandGuard:"השומר",
+    heroTitle:"להפוך Qin J36 לכשר",
+    heroSub:"אפליקציה חינמית שהופכת טלפון Qin J36 למכשיר מסונן: בלי דפדפן, עם האפליקציות שאתם בוחרים בלבד.",
+    dlTitle:"הורדת האפליקציה",
+    dlNeed:"צריך: מחשב Windows, כבל USB, והטלפון. בערך 15 דקות.",
+    dlBtn:"הורדה", dlSoon:"הקישור יתווסף בקרוב",
+    dlHint:"קובץ QinKosher-J36.zip — חלצו אותו לפני הפתיחה.",
+    stepsTitle:"התקנה, שלב אחר שלב",
+    stepsSub:"פעם אחת בלבד, על הטלפון שמכינים.",
+    steps:[
+      ["איפוס הטלפון","אפסו את הטלפון להגדרות יצרן, ו<b>אל תוסיפו חשבון Google</b>."],
+      ["הפעלת ניפוי באגים ב-USB","הגדרות ‹ מידע על הטלפון ‹ לחצו <b>7 פעמים</b> על „מספר גרסה”. ואז אפשרויות למפתחים ‹ הפעילו „ניפוי באגים ב-USB”."],
+      ["פתיחת האפליקציה במחשב","חלצו את QinKosher-J36.zip, פתחו את התיקייה והפעילו את <b>QinKosher.exe</b>."],
+      ["חיבור הטלפון","חברו את הטלפון למחשב בכבל. במסך הטלפון לחצו <b>אישור</b>."],
+      ["התקנת השומר","לחצו „התקנת השומר” ו<b>בחרו קוד PIN</b>. רשמו אותו."],
+      ["התחברות לחשבונות","בטלפון, התחברו עכשיו ל-Gmail, ל-WhatsApp, ל-Waze… ואז באפליקציה בחרו את האפליקציות הגלויות."],
+      ["נעילה","לחצו „נעילת הטלפון”. סיימתם."]
+    ],
+    resetNote:"<b>לזכור.</b> אחרי הנעילה, כדי להוסיף או להסיר אפליקציה צריך לפתוח את אפליקציית „השומר” בטלפון, להקליד את הקוד, ואז לחבר שוב למחשב. אל תשכחו את הקוד.",
+    whatTitle:"מה האפליקציה עושה", whatSub:"היא מנהלת את האפליקציות בטלפון. היא לא נוגעת בקו ולא בכרטיס ה-SIM.",
+    doesTitle:"✓ היא עושה", dontTitle:"✕ היא לא עושה",
+    does:["מסתירה דפדפנים: קישורים לא נפתחים","חוסמת התקנת אפליקציות מהטלפון","מונעת איפוס ומצב מפתחים","משאירה את המקשים פעילים בזמן שיחה","ממשק בעברית, צרפתית ואנגלית"],
+    dont:["לא משנה את ה-IMEI של הטלפון","לא משחררת כרטיס SIM כשר","לא מחליפה אישור רשמי","לא עובדת בלי השלב במחשב"],
+    faqTitle:"שאלות נפוצות",
+    faq:[
+      ["צריך לשלם משהו?","לא. האפליקציה חינמית. אפשר לתת אותה לכל אחד."],
+      ["זה עובד על טלפון אחר חוץ מ-Qin J36?","האפליקציה נבנתה ונבדקה ל-Qin J36. ייתכן שתעבוד על טלפוני אנדרואיד אחרים, אבל אין הבטחה."],
+      ["כרטיס ה-SIM הכשר שלי יעבוד בו?","זה תלוי בקו שלכם, לא באפליקציה. חלק מהכרטיסים עובדים בכל טלפון; אחרים נעולים למכשיר מסוים. שאלו את חברת הסלולר."],
+      ["שכחתי את הקוד, מה עכשיו?","בלי הקוד אי אפשר לשנות את הטלפון. צריך לאפס ולהתחיל מחדש. שמרו את הקוד במקום בטוח."]
+    ],
+    foot:"אפליקציה חינמית. שתפו בחופשיות."
+  }
+};
+
+function render(lang){
+  const t = S[lang];
+  document.documentElement.lang = lang;
+  document.documentElement.dir = t.dir;
+  document.querySelectorAll("[data-t]").forEach(el=>{
+    const k = el.dataset.t;
+    if(typeof t[k]==="string") el.innerHTML = t[k];
+  });
+  // steps
+  document.getElementById("steps").innerHTML = t.steps.map((s,i)=>
+    `<div class="step"><div class="num">${i+1}</div><div><h3>${s[0]}</h3><p>${s[1]}</p></div></div>`).join("");
+  document.getElementById("does").innerHTML = t.does.map(x=>`<li>${x}</li>`).join("");
+  document.getElementById("dont").innerHTML = t.dont.map(x=>`<li>${x}</li>`).join("");
+  document.getElementById("faq").innerHTML = t.faq.map(q=>
+    `<details><summary>${q[0]}</summary><p>${q[1]}</p></details>`).join("");
+  // download button
+  const btn = document.getElementById("dlBtn");
+  if(DOWNLOAD_URL){ btn.href=DOWNLOAD_URL; btn.classList.remove("disabled"); btn.textContent=t.dlBtn; }
+  else { btn.removeAttribute("href"); btn.classList.add("disabled"); btn.textContent=t.dlSoon; }
+  // tabs
+  document.querySelectorAll(".langs button").forEach(b=>
+    b.setAttribute("aria-selected", b.dataset.lang===lang ? "true":"false"));
+}
+// petits traits autour du sceau (style tampon)
+(function(){
+  let s="";
+  for(let i=0;i<24;i++){const a=i*15*Math.PI/180,r1=52,r2=55.5;
+    s+=`<line x1="${60+r1*Math.sin(a)}" y1="${60-r1*Math.cos(a)}" x2="${60+r2*Math.sin(a)}" y2="${60-r2*Math.cos(a)}"/>`;}
+  const g=document.getElementById("ticks"); if(g) g.innerHTML=s;
+})();
+document.querySelectorAll(".langs button").forEach(b=>
+  b.addEventListener("click",()=>render(b.dataset.lang)));
+render("fr");
+</script>
+</body>
+</html>
