@@ -33,17 +33,24 @@ jobs:
     name: Appli PC (Windows)
     needs: gardien-apk
     runs-on: windows-latest
+    # Le nom du dépôt finit par un point : Windows ne peut pas créer ce dossier.
+    # On travaille donc dans C:\b au lieu du dossier par défaut.
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: C:\
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Récupérer le code
+        run: git clone --depth 1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" C:\b
       - uses: actions/download-artifact@v4
         with:
           name: gardien-apk
-          path: apk
+          path: C:\b\apk
       - name: Construire QinKosher.exe + paquet
-        shell: pwsh
+        working-directory: C:\b
         run: |
           pip install pyinstaller
           pyinstaller --onefile --windowed --name QinKosher pc/qin_kosher.py
@@ -57,10 +64,22 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: QinKosher-J36
-          path: QinKosher-J36.zip
-      - name: Publier la version
-        if: github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
+          path: C:\b\QinKosher-J36.zip
+
+  publier:
+    name: Publier la version
+    needs: appli-pc
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: QinKosher-J36
+      - uses: actions/download-artifact@v4
+        with:
+          name: gardien-apk
+          path: apk
+      - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: Qin J36 – version ${{ github.run_number }}
