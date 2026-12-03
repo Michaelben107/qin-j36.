@@ -50,6 +50,7 @@ public class CallKeysService extends AccessibilityService {
 
     @Override
     protected boolean onKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN) Log.d(TAG, "clé " + e.getKeyCode() + " source=" + e.getSource());
         String digit = digitFor(e.getKeyCode());
         if (digit == null) return false;
         boolean call = inCall();

@@ -172,7 +172,7 @@ def test_05_dialer_can_never_be_hidden():
                                          "-a", "android.intent.action.DIAL", "-d", "tel:123")
 
 
-def _call_and_press(keys, number="0612345678"):
+def _call_and_press(keys, number="0800000000"):
     """Appelle, fait décrocher, appuie sur de vraies touches matérielles, raccroche."""
     wake()
     sh("am", "start", "-a", "android.intent.action.CALL", "-d", f"tel:{number}")
@@ -181,19 +181,53 @@ def _call_and_press(keys, number="0612345678"):
     wait_for(lambda: "state=ACTIVE" in sh("dumpsys", "telecom"), timeout=20, what="appel actif")
     time.sleep(2)
     sh("logcat", "-c")
-    # Vraies touches matérielles (console de l'émulateur), comme le clavier du J36.
+    # Vraies touches matérielles, comme le clavier du J36.
     # (« input keyevent » ne passe pas par le même chemin que le vrai clavier.)
     for key in keys:
-        adb.run("emu", "event", "send", f"EV_KEY:KEY_{key}:1")
-        adb.run("emu", "event", "send", f"EV_KEY:KEY_{key}:0")
+        press_hw_key(key)
         time.sleep(1.2)
     text = screen_text().replace(" ", "")
-    log = sh("logcat", "-d", "-s", "QinCallKeys:*")
+    log = sh("logcat", "-d", "-s", "QinCallKeys:*", "InputDispatcher:*", "InputReader:*")
     adb.run("emu", "gsm", "cancel", number)
     time.sleep(2)
     sh("input", "keyevent", "3")
     time.sleep(1)
     return text, log
+
+
+LINUX_KEYS = {"1": 2, "2": 3, "3": 4, "4": 5, "5": 6, "6": 7, "7": 8, "8": 9, "9": 10, "0": 11}
+_KEYBOARD = {}
+
+
+def keyboard_device():
+    """Le clavier virtuel de l'émulateur (/dev/input/eventX) qui sait envoyer KEY_1."""
+    if "dev" not in _KEYBOARD:
+        adb.run("root", timeout=30)
+        time.sleep(3)
+        adb.run("wait-for-device", timeout=60)
+        adb.state()
+        out = sh("getevent", "-pl")
+        dev, best = None, None
+        for line in out.splitlines():
+            if line.startswith("add device"):
+                dev = line.split(":")[1].strip()
+            elif "KEY_1 " in line or line.strip().startswith("KEY_1") or " KEY_1 " in line:
+                best = best or dev
+        print("claviers :", out[:3000])
+        _KEYBOARD["dev"] = best
+    return _KEYBOARD["dev"]
+
+
+def press_hw_key(key: str):
+    dev = keyboard_device()
+    code = LINUX_KEYS[key]
+    if dev:
+        for value in (1, 0):
+            sh("sendevent", dev, "1", str(code), str(value))
+            sh("sendevent", dev, "0", "0", "0")
+    else:
+        adb.run("emu", "event", "send", f"EV_KEY:KEY_{key}:1")
+        adb.run("emu", "event", "send", f"EV_KEY:KEY_{key}:0")
 
 
 def _service_bound(on: bool):
@@ -215,7 +249,7 @@ def test_05c_keypad_during_call_fixed_by_the_service():
     g.enable_call_keys()
     _service_bound(True)
     text, log = _call_and_press(["1", "2", "3"])
-    assert "123" in text, f"écran : {text[:400]}\njournal : {log[-1500:]}"
+    assert "123" in text, f"écran : {text[:400]}\njournal : {log[-1500:]}\nclavier : {_KEYBOARD}"
     assert "pavé" in log, log
 
 
