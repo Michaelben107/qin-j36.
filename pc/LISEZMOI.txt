@@ -1,0 +1,31 @@
+QIN J36 – CONTRÔLE כשר
+========================
+
+Contenu du dossier
+  QinKosher.exe     l'appli à lancer
+  gardien.apk       le Gardien qui s'installe sur le téléphone
+  platform-tools\   ADB (ne pas déplacer, doit rester à côté de QinKosher.exe)
+
+AVANT LA PREMIÈRE FOIS (sur le téléphone)
+  1. Réinitialiser le téléphone (paramètres d'usine). Ne PAS ajouter de compte Google.
+  2. Paramètres > À propos > appuyer 7 fois sur « Numéro de version ».
+  3. Options pour les développeurs > activer « Débogage USB ».
+  4. Brancher au PC, accepter « Autoriser le débogage USB » sur l'écran.
+
+PREMIÈRE INSTALLATION (sur le PC)
+  1. Lancer QinKosher.exe > « ① Première installation » > choisir un PIN.
+  2. Vérifier la liste : double-clic sur une appli = visible / caché.
+  3. Sur le téléphone : connecter Gmail, WhatsApp, Waze.
+  4. « 🔒 Verrouiller le téléphone ».
+
+AJOUTER / CHANGER QUELQUE CHOSE PLUS TARD
+  1. Sur le téléphone : ouvrir l'appli « Gardien », taper le PIN
+     → 10 minutes de déverrouillage.
+  2. Activer le débogage USB (bouton dans le Gardien), brancher au PC.
+  3. Dans QinKosher.exe : « + Ajouter une application » ou changer la liste.
+  4. « 🔒 Verrouiller » (ou attendre 10 minutes : tout se reverrouille seul).
+
+IMPORTANT
+  - Ne jamais oublier le PIN.
+  - Une réinitialisation par les boutons (mode recovery) retire la protection :
+    c'est pour ça que le Gardien sera ensuite intégré dans le firmware.

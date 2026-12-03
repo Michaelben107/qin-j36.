@@ -1,0 +1,72 @@
+name: Compilation
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  gardien-apk:
+    name: Gardien (Android)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Compiler l'APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace
+      - run: cp android/app/build/outputs/apk/release/app-release.apk gardien.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gardien-apk
+          path: gardien.apk
+
+  appli-pc:
+    name: Appli PC (Windows)
+    needs: gardien-apk
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: gardien-apk
+          path: apk
+      - name: Construire QinKosher.exe + paquet
+        shell: pwsh
+        run: |
+          pip install pyinstaller
+          pyinstaller --onefile --windowed --name QinKosher pc/qin_kosher.py
+          Invoke-WebRequest https://dl.google.com/android/repository/platform-tools-latest-windows.zip -OutFile pt.zip
+          New-Item -ItemType Directory -Force out | Out-Null
+          Expand-Archive pt.zip -DestinationPath out
+          Copy-Item dist/QinKosher.exe out/
+          Copy-Item apk/gardien.apk out/
+          Copy-Item pc/LISEZMOI.txt out/
+          Compress-Archive -Path out/* -DestinationPath QinKosher-J36.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QinKosher-J36
+          path: QinKosher-J36.zip
+      - name: Publier la version
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Qin J36 – version ${{ github.run_number }}
+          body: |
+            Téléchargez **QinKosher-J36.zip**, décompressez-le, puis lancez **QinKosher.exe**.
+            Le fichier gardien.apk seul sert aux mises à jour / à l'intégration dans le firmware.
+          files: |
+            QinKosher-J36.zip
+            apk/gardien.apk

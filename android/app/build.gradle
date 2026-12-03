@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Numéro de version = numéro de compilation GitHub, pour que chaque nouvelle
+// version puisse remplacer l'ancienne sur le téléphone (adb install -r).
+def buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+
+android {
+    namespace 'com.qin.gardien'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.qin.gardien"
+        minSdk 29
+        targetSdk 34
+        versionCode buildNumber
+        versionName "1.0." + buildNumber
+    }
+
+    // Clé de signature fixe : toutes les versions doivent être signées avec la
+    // même clé, sinon le téléphone refuse la mise à jour du Gardien.
+    signingConfigs {
+        release {
+            storeFile file('gardien.jks')
+            storePassword 'qinj36kosher'
+            keyAlias 'gardien'
+            keyPassword 'qinj36kosher'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
