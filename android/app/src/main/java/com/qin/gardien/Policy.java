@@ -11,6 +11,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
+import android.os.Build;
 import android.os.UserManager;
 import android.provider.AlarmClock;
 import android.provider.ContactsContract;
@@ -24,8 +25,6 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -119,6 +118,15 @@ final class Policy {
 
     // ------------------------------------------------- verrouillage / PIN
 
+    /**
+     * Version de test (debug, émulateur) : le débogage USB reste permis pour que
+     * les tests automatiques puissent continuer à parler au téléphone.
+     * La version installée sur les vrais téléphones (release) bloque tout.
+     */
+    static boolean keepsDebugging(String restriction) {
+        return BuildConfig.DEBUG && UserManager.DISALLOW_DEBUGGING_FEATURES.equals(restriction);
+    }
+
     static void lock(Context c) {
         if (!isOwner(c)) return;
         DevicePolicyManager d = dpm(c);
@@ -128,6 +136,7 @@ final class Policy {
         applyVisibility(c);
         d.setUninstallBlocked(a, c.getPackageName(), true);
         for (String r : LOCK_RESTRICTIONS) {
+            if (keepsDebugging(r)) continue;
             try {
                 d.addUserRestriction(a, r);
             } catch (RuntimeException ignored) {
@@ -135,9 +144,23 @@ final class Policy {
         }
     }
 
-    static void startMaintenance(Context c, int minutes) {
+    /** Si la maintenance a expiré sans que l'alarme ait reverrouillé : on reverrouille. */
+    static void healIfExpired(Context c) {
+        if (isLocked(c) && !inMaintenance(c) && maintenanceUntil(c) != 0) lock(c);
+    }
+
+    static long maintenanceMillis(Context c) {
+        long test = prefs(c).getLong("test_maint_ms", 0);
+        return BuildConfig.DEBUG && test > 0 ? test : MAINTENANCE_MINUTES * 60_000L;
+    }
+
+    static long maintenanceLeft(Context c) {
+        return Math.max(0, maintenanceUntil(c) - System.currentTimeMillis());
+    }
+
+    static void startMaintenance(Context c) {
         if (!isOwner(c)) return;
-        long until = System.currentTimeMillis() + minutes * 60_000L;
+        long until = System.currentTimeMillis() + maintenanceMillis(c);
         prefs(c).edit().putLong("maint_until", until).commit();
         DevicePolicyManager d = dpm(c);
         ComponentName a = admin(c);
@@ -162,6 +185,13 @@ final class Policy {
 
     static void scheduleRelock(Context c, long at) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        try {
+            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, relockIntent(c));
+                return;
+            }
+        } catch (SecurityException ignored) {
+        }
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, relockIntent(c));
     }
 
@@ -175,29 +205,13 @@ final class Policy {
     }
 
     static void setPin(Context c, String pin) {
-        byte[] salt = new byte[16];
-        new SecureRandom().nextBytes(salt);
-        String s = Base64.encodeToString(salt, Base64.NO_WRAP);
-        prefs(c).edit().putString("pin_salt", s).putString("pin_hash", hash(s, pin)).commit();
+        String s = Pin.newSalt();
+        prefs(c).edit().putString("pin_salt", s).putString("pin_hash", Pin.hash(s, pin))
+                .putInt("pin_fail", 0).putLong("pin_block_until", 0).commit();
     }
 
     static boolean checkPin(Context c, String pin) {
-        String s = prefs(c).getString("pin_salt", null);
-        String h = prefs(c).getString("pin_hash", null);
-        if (s == null || h == null || pin == null) return false;
-        return MessageDigest.isEqual(h.getBytes(StandardCharsets.UTF_8),
-                hash(s, pin).getBytes(StandardCharsets.UTF_8));
-    }
-
-    private static String hash(String salt, String pin) {
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] out = md.digest((salt + ":" + pin).getBytes(StandardCharsets.UTF_8));
-            for (int i = 0; i < 9999; i++) out = md.digest(out);
-            return Base64.encodeToString(out, Base64.NO_WRAP);
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
+        return Pin.matches(prefs(c).getString("pin_salt", null), prefs(c).getString("pin_hash", null), pin);
     }
 
     // ------------------------------------------------------ applis
@@ -216,6 +230,20 @@ final class Policy {
 
     static Set<String> homes(Context c) {
         return packagesFor(c, new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME));
+    }
+
+    /** Jamais cachés : écran d'accueil, le Gardien, et l'appli Téléphone (sinon plus d'appels). */
+    static Set<String> alwaysVisible(Context c) {
+        Set<String> keep = homes(c);
+        keep.add(c.getPackageName());
+        TelecomManager tm = c.getSystemService(TelecomManager.class);
+        if (tm != null) {
+            String dialer = tm.getDefaultDialerPackage();
+            if (dialer != null) keep.add(dialer);
+            String sys = tm.getSystemDialerPackage();
+            if (sys != null) keep.add(sys);
+        }
+        return keep;
     }
 
     /** Applis capables d'ouvrir n'importe quel lien web = navigateurs. */
@@ -267,8 +295,7 @@ final class Policy {
         ComponentName a = admin(c);
         Set<String> allow = getSet(c, "allow");
         Set<String> hidden = getSet(c, "hidden");
-        Set<String> keep = homes(c);
-        keep.add(c.getPackageName());
+        Set<String> keep = alwaysVisible(c);
 
         Set<String> all = new HashSet<>(launchable(c));
         all.addAll(hidden);
@@ -296,6 +323,8 @@ final class Policy {
             o.put("pin", hasPin(c));
             o.put("maintenance", inMaintenance(c));
             o.put("maint_until", maintenanceUntil(c));
+            o.put("maint_left_ms", maintenanceLeft(c));
+            o.put("debug", BuildConfig.DEBUG);
             PackageManager pm = c.getPackageManager();
             try {
                 o.put("version", pm.getPackageInfo(c.getPackageName(), 0).versionName);
@@ -304,8 +333,7 @@ final class Policy {
 
             Set<String> allow = getSet(c, "allow");
             Set<String> browsers = browsers(c);
-            Set<String> keep = homes(c);
-            keep.add(c.getPackageName());
+            Set<String> keep = alwaysVisible(c);
             Set<String> all = new TreeSet<>(launchable(c));
             all.addAll(getSet(c, "hidden"));
             all.addAll(allow);

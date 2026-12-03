@@ -1,0 +1,6 @@
+PySide6>=6.7,<7
+# développement / tests / compilation
+pytest>=8
+pytest-qt>=4.4
+Pillow>=10
+pyinstaller>=6.6

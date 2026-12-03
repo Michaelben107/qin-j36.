@@ -19,9 +19,6 @@ import android.widget.Toast;
 /** Seul écran visible : statut + code PIN pour ouvrir 10 minutes de maintenance. */
 public class MainActivity extends Activity {
 
-    private static final int MAX_FAILS = 5;
-    private static final long BLOCK_MS = 5 * 60_000L;
-
     private TextView status;
     private EditText pin;
     private Button unlock, devOptions, lockNow;
@@ -62,7 +59,7 @@ public class MainActivity extends Activity {
         v.addView(pin, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        unlock = button(v, "Déverrouiller " + Policy.MAINTENANCE_MINUTES + " minutes");
+        unlock = button(v, "Déverrouiller " + Policy.maintenanceMillis(this) / 60_000L + " minutes");
         unlock.setOnClickListener(x -> tryUnlock());
 
         devOptions = button(v, "Activer le débogage USB");
@@ -106,20 +103,19 @@ public class MainActivity extends Activity {
         }
         if (Policy.checkPin(this, pin.getText().toString())) {
             p.edit().putInt("pin_fail", 0).apply();
-            Policy.startMaintenance(this, Policy.MAINTENANCE_MINUTES);
-            toast("Déverrouillé pour " + Policy.MAINTENANCE_MINUTES + " minutes");
+            Policy.startMaintenance(this);
+            toast("Déverrouillé");
         } else {
-            int fails = p.getInt("pin_fail", 0) + 1;
-            SharedPreferences.Editor e = p.edit().putInt("pin_fail", fails);
-            if (fails >= MAX_FAILS) e.putInt("pin_fail", 0).putLong("pin_block_until", now + BLOCK_MS);
-            e.apply();
-            toast("Code incorrect");
+            long[] st = Pin.registerFailure(p.getInt("pin_fail", 0), now);
+            p.edit().putInt("pin_fail", (int) st[0]).putLong("pin_block_until", st[1]).commit();
+            toast(st[1] > 0 ? "Trop d'essais : bloqué 5 minutes" : "Code incorrect");
         }
         pin.setText("");
         refresh();
     }
 
     private void refresh() {
+        Policy.healIfExpired(this);
         boolean owner = Policy.isOwner(this);
         boolean locked = Policy.isLocked(this);
         boolean maint = Policy.inMaintenance(this);
@@ -131,7 +127,7 @@ public class MainActivity extends Activity {
             text = "Mode installation : le téléphone n'est pas encore verrouillé.\n"
                     + "Terminez la configuration avec l'appli PC.";
         } else if (maint) {
-            long left = (Policy.maintenanceUntil(this) - System.currentTimeMillis()) / 1000;
+            long left = Policy.maintenanceLeft(this) / 1000;
             text = String.format("Déverrouillé encore %d:%02d\n\n"
                     + "1. Activez le débogage USB\n2. Branchez le téléphone au PC", left / 60, left % 60);
         } else {

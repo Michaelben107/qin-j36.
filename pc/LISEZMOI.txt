@@ -1,31 +1,27 @@
-QIN J36 – CONTRÔLE כשר
-========================
+QIN J36 – GARDIEN
+==================
 
-Contenu du dossier
-  QinKosher.exe     l'appli à lancer
-  gardien.apk       le Gardien qui s'installe sur le téléphone
-  platform-tools\   ADB (ne pas déplacer, doit rester à côté de QinKosher.exe)
+Lancer : QinKosher.exe (ne rien déplacer dans ce dossier).
 
-AVANT LA PREMIÈRE FOIS (sur le téléphone)
-  1. Réinitialiser le téléphone (paramètres d'usine). Ne PAS ajouter de compte Google.
+Le sceau à gauche montre l'état du téléphone :
+  sceau doré « כשר »      téléphone protégé
+  sceau en pointillés     pas encore verrouillé
+  minuteur orange         maintenance ouverte (PIN entré sur le téléphone)
+  prise USB               aucun téléphone branché
+
+PREMIÈRE FOIS
+  1. Réinitialiser le téléphone. Ne PAS ajouter de compte Google.
   2. Paramètres > À propos > appuyer 7 fois sur « Numéro de version ».
   3. Options pour les développeurs > activer « Débogage USB ».
-  4. Brancher au PC, accepter « Autoriser le débogage USB » sur l'écran.
+  4. Brancher au PC, accepter l'autorisation sur l'écran du téléphone.
+  5. Dans QinKosher : onglet Installation, suivre les 5 étapes.
 
-PREMIÈRE INSTALLATION (sur le PC)
-  1. Lancer QinKosher.exe > « ① Première installation » > choisir un PIN.
-  2. Vérifier la liste : double-clic sur une appli = visible / caché.
-  3. Sur le téléphone : connecter Gmail, WhatsApp, Waze.
-  4. « 🔒 Verrouiller le téléphone ».
-
-AJOUTER / CHANGER QUELQUE CHOSE PLUS TARD
-  1. Sur le téléphone : ouvrir l'appli « Gardien », taper le PIN
-     → 10 minutes de déverrouillage.
+AJOUTER UNE APPLI PLUS TARD
+  1. Sur le téléphone : appli « Gardien », taper le PIN (10 minutes).
   2. Activer le débogage USB (bouton dans le Gardien), brancher au PC.
-  3. Dans QinKosher.exe : « + Ajouter une application » ou changer la liste.
-  4. « 🔒 Verrouiller » (ou attendre 10 minutes : tout se reverrouille seul).
+  3. Glisser le fichier .apk (ou .xapk / .apks) dans la fenêtre,
+     ou bouton « Ajouter des applis ».
+  4. Verrouiller (ou attendre 10 minutes : tout se reverrouille seul).
 
-IMPORTANT
-  - Ne jamais oublier le PIN.
-  - Une réinitialisation par les boutons (mode recovery) retire la protection :
-    c'est pour ça que le Gardien sera ensuite intégré dans le firmware.
+En cas de problème au démarrage : un fichier QinKosher-erreur.txt
+est créé dans ce dossier.

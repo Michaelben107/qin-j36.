@@ -1,0 +1,328 @@
+"""Dialogue avec le Gardien installé sur le téléphone."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import re
+import shutil
+import tempfile
+import zipfile
+from dataclasses import dataclass, field
+from typing import Callable, Iterable, Optional, Sequence
+
+from .adb import Adb
+
+PKG = "com.qin.gardien"
+RECEIVER = f"{PKG}/.CommandReceiver"
+ACTION = f"{PKG}.CMD"
+ADMIN = f"{PKG}/.AdminReceiver"
+
+PKG_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$", re.ASCII)
+PIN_RE = re.compile(r"^[0-9]{4,12}$")
+BUNDLE_EXT = (".xapk", ".apks", ".apkm")
+
+Progress = Callable[[int, str], None]
+
+
+class GardienError(Exception):
+    """Erreur affichable telle quelle à l'utilisateur."""
+
+
+class NoResponse(GardienError):
+    pass
+
+
+class Refused(GardienError):
+    pass
+
+
+def _noop(_p: int, _m: str) -> None:
+    pass
+
+
+# ------------------------------------------------------------------ données
+
+@dataclass
+class AppInfo:
+    pkg: str
+    label: str
+    allowed: bool
+    visible: bool
+    browser: bool = False
+    system: bool = False
+    protected: bool = False
+
+    @property
+    def kind(self) -> str:
+        if self.protected:
+            return "Protégée"
+        if self.browser:
+            return "Navigateur"
+        if self.system:
+            return "Système"
+        return "Ajoutée"
+
+
+@dataclass
+class Status:
+    owner: bool = False
+    locked: bool = False
+    pin: bool = False
+    maintenance: bool = False
+    maint_left_ms: int = 0
+    version: str = "?"
+    error: str = ""
+    apps: list[AppInfo] = field(default_factory=list)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Status":
+        apps = []
+        for a in d.get("apps", []) or []:
+            if not isinstance(a, dict) or "pkg" not in a:
+                continue
+            apps.append(AppInfo(
+                pkg=str(a["pkg"]),
+                label=str(a.get("label") or a["pkg"]),
+                allowed=bool(a.get("allowed")),
+                visible=bool(a.get("visible", True)),
+                browser=bool(a.get("browser")),
+                system=bool(a.get("system")),
+                protected=bool(a.get("protected")),
+            ))
+        apps.sort(key=lambda x: (not x.allowed, x.label.lower()))
+        return cls(
+            owner=bool(d.get("owner")),
+            locked=bool(d.get("locked")),
+            pin=bool(d.get("pin")),
+            maintenance=bool(d.get("maintenance")),
+            maint_left_ms=int(d.get("maint_left_ms") or 0),
+            version=str(d.get("version") or "?"),
+            error=str(d.get("error") or ""),
+            apps=apps,
+        )
+
+    @property
+    def phase(self) -> str:
+        """setup = pas encore propriétaire, open = installé non verrouillé,
+        maintenance = PIN entré, locked = protégé."""
+        if not self.owner:
+            return "setup"
+        if not self.locked:
+            return "open"
+        return "maintenance" if self.maintenance else "locked"
+
+
+@dataclass
+class InstallReport:
+    installed: list[str] = field(default_factory=list)
+    failed: list[tuple[str, str]] = field(default_factory=list)
+    new_packages: list[str] = field(default_factory=list)
+
+
+# ------------------------------------------------------------- messages
+
+_INSTALL_ERRORS = [
+    ("USER_RESTRICTED", "Installation bloquée : le téléphone est verrouillé. Entrez le PIN dans l'appli Gardien."),
+    ("VERSION_DOWNGRADE", "Une version plus récente de cette appli est déjà installée."),
+    ("UPDATE_INCOMPATIBLE", "Signature différente de la version installée : il faut d'abord la désinstaller."),
+    ("NO_MATCHING_ABIS", "Cette appli n'est pas faite pour le processeur de ce téléphone."),
+    ("OLDER_SDK", "Cette appli demande une version d'Android plus récente."),
+    ("DEPRECATED_SDK", "Cette appli est trop ancienne pour Android 13."),
+    ("INSUFFICIENT_STORAGE", "Plus assez d'espace sur le téléphone."),
+    ("PARSE_FAILED", "Fichier invalide : ce n'est pas une appli Android lisible."),
+    ("INVALID_APK", "Fichier invalide : ce n'est pas une appli Android lisible."),
+    ("MISSING_SPLIT", "Appli incomplète : utilisez le fichier .xapk / .apks complet."),
+    ("Délai dépassé", "Le téléphone ne répond pas (délai dépassé)."),
+    ("no devices", "Téléphone déconnecté pendant l'installation."),
+    ("device offline", "Téléphone déconnecté pendant l'installation."),
+]
+
+
+def explain_install_error(out: str) -> str:
+    for key, msg in _INSTALL_ERRORS:
+        if key.lower() in out.lower():
+            return msg
+    last = out.strip().splitlines()[-1] if out.strip() else "erreur inconnue"
+    return f"Échec : {last}"
+
+
+def explain_owner_error(out: str) -> str:
+    low = out.lower()
+    if "account" in low:
+        return ("Des comptes (Google ou autre) existent sur le téléphone. "
+                "Supprimez-les dans Paramètres > Comptes, ou réinitialisez le téléphone.")
+    if "already" in low and "user" in low:
+        return "Plusieurs utilisateurs existent sur le téléphone : réinitialisez-le."
+    if "already" in low and "owner" in low:
+        return "Un autre propriétaire est déjà installé sur ce téléphone : réinitialisez-le."
+    if "unknown admin" in low or "not found" in low:
+        return "Le Gardien n'est pas correctement installé. Réessayez."
+    return f"Impossible de rendre le Gardien propriétaire : {out.strip() or 'pas de réponse'}"
+
+
+def validate_packages(pkgs: Iterable[str]) -> list[str]:
+    out = []
+    for p in pkgs:
+        p = p.strip()
+        if not p:
+            continue
+        if not PKG_RE.fullmatch(p):
+            raise GardienError(f"Nom d'appli invalide : {p}")
+        if p not in out:
+            out.append(p)
+    return out
+
+
+# ------------------------------------------------------------------ client
+
+class Gardien:
+    def __init__(self, adb: Adb):
+        self.adb = adb
+
+    # ---- commandes de base
+
+    def send(self, cmd: str, arg: Optional[str] = None) -> str:
+        extras = {"cmd": cmd}
+        if arg is not None:
+            extras["arg"] = arg
+        res = self.adb.broadcast(RECEIVER, ACTION, extras)
+        if res.code is None:
+            raise NoResponse("Le téléphone ne répond pas. Vérifiez le câble et le débogage USB.")
+        if res.code != 1:
+            if not res.data:
+                raise NoResponse("Le Gardien n'est pas installé sur ce téléphone.")
+            raise Refused(_humanize(res.data))
+        return res.data
+
+    def status(self) -> Optional[Status]:
+        """None si le Gardien n'est pas installé."""
+        try:
+            data = self.send("STATUS")
+        except NoResponse:
+            return None
+        try:
+            return Status.from_dict(json.loads(base64.b64decode(data).decode("utf-8")))
+        except (ValueError, json.JSONDecodeError) as e:
+            raise GardienError(f"Réponse illisible du Gardien : {e}") from e
+
+    def allow(self, pkgs: Iterable[str]) -> None:
+        pkgs = validate_packages(pkgs)
+        if pkgs:
+            self.send("ALLOW", ",".join(pkgs))
+
+    def deny(self, pkgs: Iterable[str]) -> None:
+        pkgs = validate_packages(pkgs)
+        if pkgs:
+            self.send("DENY", ",".join(pkgs))
+
+    def set_allow(self, pkgs: Iterable[str]) -> None:
+        self.send("SET_ALLOW", ",".join(validate_packages(pkgs)))
+
+    def set_pin(self, pin: str) -> None:
+        if not PIN_RE.fullmatch(pin or ""):
+            raise GardienError("Le PIN doit contenir de 4 à 12 chiffres.")
+        self.send("SET_PIN", pin)
+
+    def init_defaults(self) -> None:
+        self.send("INIT")
+
+    def lock(self) -> None:
+        """Le verrouillage coupe ADB : une absence de réponse est normale."""
+        try:
+            self.send("LOCK")
+        except NoResponse:
+            pass
+
+    # ---- installation
+
+    def install_gardien(self, apk: str) -> None:
+        if not apk or not os.path.isfile(apk):
+            raise GardienError("gardien.apk introuvable à côté de QinKosher.exe.")
+        r = self.adb.install(apk)
+        if "Success" not in r.out:
+            raise GardienError(explain_install_error(r.out))
+
+    def make_owner(self) -> None:
+        r = self.adb.shell("dpm", "set-device-owner", ADMIN)
+        if "Success" in r.out or ("already" in r.out.lower() and PKG in r.out):
+            return
+        raise GardienError(explain_owner_error(r.out))
+
+    def first_install(self, apk: str, pin: str, progress: Progress = _noop) -> Status:
+        if not PIN_RE.fullmatch(pin or ""):
+            raise GardienError("Le PIN doit contenir de 4 à 12 chiffres.")
+        progress(10, "Installation du Gardien…")
+        self.install_gardien(apk)
+        progress(40, "Le Gardien devient propriétaire du téléphone…")
+        st = self.status()
+        if not (st and st.owner):
+            self.make_owner()
+        progress(60, "Enregistrement du code PIN…")
+        self.set_pin(pin)
+        progress(75, "Application de la liste par défaut…")
+        self.init_defaults()
+        progress(90, "Vérification…")
+        st = self.status()
+        if not (st and st.owner and st.pin):
+            raise GardienError("La vérification a échoué : le Gardien n'est pas actif.")
+        progress(100, "Terminé ✓")
+        return st
+
+    def install_apks(self, paths: Sequence[str], progress: Progress = _noop) -> InstallReport:
+        report = InstallReport()
+        before = self.adb.packages()
+        n = max(len(paths), 1)
+        for i, path in enumerate(paths):
+            name = os.path.basename(path)
+            progress(int(100 * i / n), f"Installation de {name}…")
+            try:
+                r = self._install_one(path)
+            except GardienError as e:
+                report.failed.append((name, str(e)))
+                continue
+            if "Success" in r.out:
+                report.installed.append(name)
+            else:
+                report.failed.append((name, explain_install_error(r.out)))
+        after = self.adb.packages()
+        report.new_packages = sorted(after - before)
+        if report.new_packages:
+            progress(95, "Autorisation des nouvelles applis…")
+            self.allow(report.new_packages)
+        progress(100, "Terminé")
+        return report
+
+    def _install_one(self, path: str):
+        if not os.path.isfile(path):
+            raise GardienError("Fichier introuvable.")
+        if not path.lower().endswith(BUNDLE_EXT):
+            return self.adb.install(path)
+        tmp = tempfile.mkdtemp(prefix="qinkosher-")
+        try:
+            try:
+                with zipfile.ZipFile(path) as z:
+                    names = [n for n in z.namelist() if n.lower().endswith(".apk") and "/" not in n.strip("/")]
+                    if not names:
+                        raise GardienError("Aucune appli trouvée dans ce fichier.")
+                    for n in names:
+                        z.extract(n, tmp)
+            except zipfile.BadZipFile as e:
+                raise GardienError("Fichier groupé illisible (peut-être chiffré).") from e
+            return self.adb.install_multiple([os.path.join(tmp, n) for n in names])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _humanize(data: str) -> str:
+    low = data.lower()
+    if "verrouille" in low:
+        return "Le téléphone est verrouillé : entrez le PIN dans l'appli Gardien, puis réessayez."
+    if "proprietaire" in low:
+        return "Le Gardien n'est pas encore propriétaire du téléphone : lancez la première installation."
+    if "pin invalide" in low:
+        return "Le PIN doit contenir de 4 à 12 chiffres."
+    if "definissez" in low:
+        return "Définissez d'abord un code PIN."
+    return data

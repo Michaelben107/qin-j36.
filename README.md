@@ -5,8 +5,18 @@ Projet pour rendre un **Qin J36** (MediaTek MT6761, Android 13) כשר, avec :
 | Partie | Dossier | Rôle |
 |---|---|---|
 | **Gardien** | `android/` | Appli « propriétaire de l'appareil » sur le téléphone : cache les applis non autorisées et les navigateurs, bloque l'installation d'applis, le mode développeur et la réinitialisation. Code PIN = 10 minutes de maintenance. |
-| **Appli PC** | `pc/` | Interface Windows : liste des applis (visible / caché), ajout d'applis `.apk`, première installation, PIN, profils, verrouillage. |
-| **Compilation** | `.github/workflows/` | GitHub compile tout automatiquement à chaque modification. |
+| **Appli PC** | `pc/` | Interface Windows (PySide6) : sceau d'état, liste des applis avec interrupteurs, recherche, glisser-déposer d'APK, installation guidée, PIN, profils. |
+| **Compilation + tests** | `.github/workflows/` | À chaque modification : tests PC (Linux + Windows), tests JUnit, **Gardien réel sur émulateur Android 13**, test de l'exe compilé. Publication seulement si tout passe. |
+
+## Tests
+
+| Où | Quoi |
+|---|---|
+| `pc/tests/` | ~130 tests : ADB, Gardien (faux téléphone `qinkosher/demo.py`), profils, interface (pytest-qt) dont fluidité et grosses listes |
+| `android/app/src/test/` | JUnit : PIN, liste de paquets, blocage après 5 erreurs |
+| `pc/e2e/` | 16 scénarios sur émulateur : installation, web bloqué, composeur jamais caché, appli malveillante ignorée, verrouillage, PIN tapé à l'écran, reverrouillage automatique, redémarrage |
+
+Essayer l'interface sans téléphone : `python -m qinkosher --demo` (dans `pc/`).
 
 ## Télécharger
 

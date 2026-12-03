@@ -4,9 +4,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 /**
@@ -24,6 +22,7 @@ public class CommandReceiver extends BroadcastReceiver {
         String cmd = intent.getStringExtra("cmd");
         String arg = intent.getStringExtra("arg");
         if (cmd == null) cmd = "";
+        Policy.healIfExpired(c);
 
         if (cmd.equals("STATUS")) {
             reply(1, Policy.statusBase64(c));
@@ -41,7 +40,7 @@ public class CommandReceiver extends BroadcastReceiver {
         try {
             switch (cmd) {
                 case "SET_PIN":
-                    if (arg == null || !arg.matches("\\d{4,12}")) {
+                    if (!Pin.isValid(arg)) {
                         reply(0, "PIN invalide (4 a 12 chiffres)");
                         return;
                     }
@@ -56,7 +55,7 @@ public class CommandReceiver extends BroadcastReceiver {
                 case "ALLOW":
                 case "DENY": {
                     Set<String> allow = Policy.getSet(c, "allow");
-                    for (String p : split(arg)) {
+                    for (String p : Pin.packages(arg)) {
                         if (cmd.equals("ALLOW")) allow.add(p);
                         else if (!p.equals(c.getPackageName())) allow.remove(p);
                     }
@@ -66,7 +65,7 @@ public class CommandReceiver extends BroadcastReceiver {
                 }
 
                 case "SET_ALLOW": {
-                    Set<String> allow = new HashSet<>(split(arg));
+                    Set<String> allow = new HashSet<>(Pin.packages(arg));
                     allow.add(c.getPackageName());
                     Policy.putSet(c, "allow", allow);
                     Policy.applyVisibility(c);
@@ -87,6 +86,15 @@ public class CommandReceiver extends BroadcastReceiver {
                     Policy.lock(c);
                     return;
 
+                case "TEST_MAINT_MS":
+                    // Uniquement dans la version de test (émulateur) : maintenance courte.
+                    if (!BuildConfig.DEBUG) {
+                        reply(0, "Commande inconnue: " + cmd);
+                        return;
+                    }
+                    Policy.prefs(c).edit().putLong("test_maint_ms", Long.parseLong(arg == null ? "0" : arg)).commit();
+                    break;
+
                 default:
                     reply(0, "Commande inconnue: " + cmd);
                     return;
@@ -100,15 +108,5 @@ public class CommandReceiver extends BroadcastReceiver {
     private void reply(int code, String data) {
         setResultCode(code);
         setResultData(data);
-    }
-
-    private static List<String> split(String arg) {
-        List<String> out = new ArrayList<>();
-        if (arg == null) return out;
-        for (String p : arg.split(",")) {
-            p = p.trim();
-            if (!p.isEmpty()) out.add(p);
-        }
-        return out;
     }
 }

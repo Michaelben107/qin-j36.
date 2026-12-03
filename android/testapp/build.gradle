@@ -1,0 +1,29 @@
+// Petite appli utilisée seulement par les tests automatiques sur émulateur :
+// on vérifie que le PC peut l'installer, la cacher, la montrer, et qu'elle
+// NE PEUT PAS envoyer d'ordres au Gardien.
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.qin.testapp'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.qin.testapp"
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

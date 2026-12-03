@@ -1,4 +1,4 @@
-name: Compilation
+name: Compilation et tests
 
 on:
   push:
@@ -8,8 +8,34 @@ permissions:
   contents: write
 
 jobs:
-  gardien-apk:
-    name: Gardien (Android)
+  # ------------------------------------------------------------------ appli PC
+  tests-pc:
+    name: Tests appli PC (Linux)
+    runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Bibliothèques système pour Qt
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 > /dev/null
+      - run: pip install -q -r pc/requirements.txt
+      - name: Tests
+        working-directory: pc
+        run: python -m pytest -q tests
+      - name: Captures d'écran
+        working-directory: pc
+        run: python -m qinkosher --screenshots ../captures
+      - uses: actions/upload-artifact@v4
+        with:
+          name: captures-ecran
+          path: captures
+
+  # ------------------------------------------------------------------ Gardien Android
+  gardien:
+    name: Gardien (compilation + tests JUnit)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,18 +46,58 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Compiler l'APK
+      - name: Compiler et tester
         working-directory: android
-        run: gradle assembleRelease --no-daemon --stacktrace
-      - run: cp android/app/build/outputs/apk/release/app-release.apk gardien.apk
+        run: gradle :app:testDebugUnitTest :app:assembleRelease :app:assembleDebug :testapp:assembleDebug --no-daemon --stacktrace
+      - name: Rassembler les APK
+        run: |
+          mkdir apks
+          cp android/app/build/outputs/apk/release/app-release.apk apks/gardien.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk apks/gardien-test.apk
+          cp android/testapp/build/outputs/apk/debug/testapp-debug.apk apks/testapp.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: gardien-apk
-          path: gardien.apk
+          name: apks
+          path: apks
 
-  appli-pc:
-    name: Appli PC (Windows)
-    needs: gardien-apk
+  # ------------------------------------------------------------------ vrai Gardien sur émulateur
+  emulateur:
+    name: Tests sur émulateur Android 13
+    needs: gardien
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pytest
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: apks
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Émulateur + tests
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          GARDIEN_APK: ${{ github.workspace }}/apks/gardien-test.apk
+          TESTAPP_APK: ${{ github.workspace }}/apks/testapp.apk
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: cd pc && python -m pytest -v e2e
+
+  # ------------------------------------------------------------------ exe Windows
+  windows:
+    name: Appli Windows (tests + exe)
+    needs: [gardien, tests-pc]
     runs-on: windows-latest
     # Le nom du dépôt finit par un point : Windows ne peut pas créer ce dossier.
     # On travaille donc dans C:\b au lieu du dossier par défaut.
@@ -39,6 +105,8 @@ jobs:
       run:
         shell: pwsh
         working-directory: C:\
+    env:
+      QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/setup-python@v5
         with:
@@ -47,28 +115,43 @@ jobs:
         run: git clone --depth 1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" C:\b
       - uses: actions/download-artifact@v4
         with:
-          name: gardien-apk
-          path: C:\b\apk
-      - name: Construire QinKosher.exe + paquet
-        working-directory: C:\b
+          name: apks
+          path: C:\b\apks
+      - name: Tests sous Windows
+        working-directory: C:\b\pc
         run: |
-          pip install pyinstaller
-          pyinstaller --onefile --windowed --name QinKosher pc/qin_kosher.py
+          pip install -q -r requirements.txt
+          python -m pytest -q tests
+      - name: Construire QinKosher.exe
+        working-directory: C:\b\pc
+        run: |
+          python tools/make_icon.py qin.ico
+          pyinstaller --noconfirm --windowed --name QinKosher --icon qin.ico `
+            --add-data "qinkosher/ui/fonts;qinkosher/ui/fonts" run_qinkosher.py
           Invoke-WebRequest https://dl.google.com/android/repository/platform-tools-latest-windows.zip -OutFile pt.zip
-          New-Item -ItemType Directory -Force out | Out-Null
-          Expand-Archive pt.zip -DestinationPath out
-          Copy-Item dist/QinKosher.exe out/
-          Copy-Item apk/gardien.apk out/
-          Copy-Item pc/LISEZMOI.txt out/
-          Compress-Archive -Path out/* -DestinationPath QinKosher-J36.zip
+          Expand-Archive pt.zip -DestinationPath dist/QinKosher
+          Copy-Item C:\b\apks\gardien.apk dist/QinKosher/
+          Copy-Item LISEZMOI.txt dist/QinKosher/
+      - name: Tester l'exe compilé
+        working-directory: C:\b\pc
+        run: |
+          $out = "C:\b\selftest.txt"
+          $p = Start-Process -FilePath dist/QinKosher/QinKosher.exe -ArgumentList "--selftest", $out -Wait -PassThru
+          Get-Content $out
+          if (-not (Select-String -Path $out -Pattern "RESULTAT=OK" -Quiet)) { throw "l'exe ne démarre pas correctement" }
+          if (-not (Select-String -Path $out -Pattern "gardien.apk" -Quiet)) { throw "gardien.apk introuvable par l'exe" }
+      - name: Paquet
+        working-directory: C:\b\pc
+        run: Compress-Archive -Path dist/QinKosher -DestinationPath C:\b\QinKosher-J36.zip
       - uses: actions/upload-artifact@v4
         with:
           name: QinKosher-J36
           path: C:\b\QinKosher-J36.zip
 
+  # ------------------------------------------------------------------ publication
   publier:
     name: Publier la version
-    needs: appli-pc
+    needs: [windows, emulateur]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
@@ -77,15 +160,17 @@ jobs:
           name: QinKosher-J36
       - uses: actions/download-artifact@v4
         with:
-          name: gardien-apk
-          path: apk
+          name: apks
+          path: apks
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: Qin J36 – version ${{ github.run_number }}
           body: |
-            Téléchargez **QinKosher-J36.zip**, décompressez-le, puis lancez **QinKosher.exe**.
-            Le fichier gardien.apk seul sert aux mises à jour / à l'intégration dans le firmware.
+            Téléchargez **QinKosher-J36.zip**, décompressez-le, ouvrez le dossier **QinKosher** et lancez **QinKosher.exe**.
+
+            Cette version a passé tous les tests automatiques : appli PC (Linux et Windows), Gardien (JUnit),
+            Gardien réel sur émulateur Android 13, et démarrage de l'exe compilé.
           files: |
             QinKosher-J36.zip
-            apk/gardien.apk
+            apks/gardien.apk
