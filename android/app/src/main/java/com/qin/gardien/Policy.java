@@ -135,6 +135,11 @@ final class Policy {
         cancelRelock(c);
         applyVisibility(c);
         d.setUninstallBlocked(a, c.getPackageName(), true);
+        try {
+            // Seul notre service d'accessibilité est permis (les autres peuvent tout lire / tout piloter).
+            d.setPermittedAccessibilityServices(a, Collections.singletonList(c.getPackageName()));
+        } catch (RuntimeException ignored) {
+        }
         for (String r : LOCK_RESTRICTIONS) {
             if (keepsDebugging(r)) continue;
             try {

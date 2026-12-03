@@ -152,10 +152,14 @@ def test_03_web_is_blocked():
 
 def test_04_defaults_visible():
     st = status()
-    visible = {a.pkg for a in st.apps if a.visible}
-    assert any("settings" in p for p in visible)
-    assert any("contacts" in p for p in visible)
-    assert any("camera" in p for p in visible)
+    desc = ", ".join(f"{a.pkg}={'visible' if a.visible else 'cachée'}" for a in st.apps)
+    print("Applis :", desc)
+    assert any("settings" in a.pkg and a.visible for a in st.apps), desc
+    # toute appli de base présente sur le téléphone doit rester visible
+    for word in ("contacts", "camera", "dialer", "messaging", "gallery", "photos", "deskclock", "calculator"):
+        for a in st.apps:
+            if word in a.pkg:
+                assert a.visible, f"{a.pkg} cachée par erreur ! {desc}"
 
 
 def test_05_dialer_can_never_be_hidden():
@@ -166,6 +170,31 @@ def test_05_dialer_can_never_be_hidden():
     assert a and a.visible and a.protected
     assert "No activity found" not in sh("cmd", "package", "resolve-activity", "--brief",
                                          "-a", "android.intent.action.DIAL", "-d", "tel:123")
+
+
+def test_05b_keypad_works_during_a_call():
+    """Le bug du J36 : pendant un appel, les touches 1, 2, # du clavier doivent arriver à l'écran d'appel."""
+    assert g.call_keys_enabled()
+    wait_for(lambda: "com.qin.gardien" in sh("dumpsys", "accessibility"), what="service touches actif")
+    wake()
+    number = "0612345678"
+    sh("am", "start", "-a", "android.intent.action.CALL", "-d", f"tel:{number}")
+    time.sleep(5)
+    adb.run("emu", "gsm", "accept", number)
+    wait_for(lambda: "MODE_IN_CALL" in sh("dumpsys", "audio") or "mode: IN_CALL" in sh("dumpsys", "audio")
+             or "STATE_ACTIVE" in sh("dumpsys", "telecom") or "ACTIVE" in sh("dumpsys", "telecom"),
+             timeout=20, what="appel actif")
+    time.sleep(2)
+    for keycode in ("8", "9", "18"):  # KEYCODE_1, KEYCODE_2, KEYCODE_POUND
+        sh("input", "keyevent", keycode)
+        time.sleep(1.2)
+    text = screen_text().replace(" ", "")
+    telecom = sh("dumpsys", "telecom")
+    adb.run("emu", "gsm", "cancel", number)
+    sh("input", "keyevent", "6")
+    time.sleep(2)
+    sh("input", "keyevent", "3")
+    assert "12#" in text or telecom.count("DTMF") >= 3, f"écran : {text[:400]}"
 
 
 def test_06_install_app_from_pc_is_allowed():

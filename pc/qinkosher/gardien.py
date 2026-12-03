@@ -18,6 +18,7 @@ PKG = "com.qin.gardien"
 RECEIVER = f"{PKG}/.CommandReceiver"
 ACTION = f"{PKG}.CMD"
 ADMIN = f"{PKG}/.AdminReceiver"
+CALL_KEYS = f"{PKG}/{PKG}.CallKeysService"
 
 PKG_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$", re.ASCII)
 PIN_RE = re.compile(r"^[0-9]{4,12}$")
@@ -258,6 +259,19 @@ class Gardien:
             return
         raise GardienError(explain_owner_error(r.out))
 
+    def enable_call_keys(self) -> None:
+        """Active le service « touches pendant les appels » (réglage d'accessibilité)."""
+        cur = self.adb.shell("settings", "get", "secure", "enabled_accessibility_services").out.strip()
+        services = [x for x in cur.split(":") if x and x != "null"]
+        if CALL_KEYS not in services:
+            services.append(CALL_KEYS)
+            self.adb.shell("settings", "put", "secure", "enabled_accessibility_services", ":".join(services))
+        self.adb.shell("settings", "put", "secure", "accessibility_enabled", "1")
+
+    def call_keys_enabled(self) -> bool:
+        cur = self.adb.shell("settings", "get", "secure", "enabled_accessibility_services").out
+        return CALL_KEYS in cur
+
     def first_install(self, apk: str, pin: str, progress: Progress = _noop) -> Status:
         if not PIN_RE.fullmatch(pin or ""):
             raise GardienError("Le PIN doit contenir de 4 à 12 chiffres.")
@@ -271,6 +285,8 @@ class Gardien:
         self.set_pin(pin)
         progress(75, "Application de la liste par défaut…")
         self.init_defaults()
+        progress(85, "Activation des touches pendant les appels…")
+        self.enable_call_keys()
         progress(90, "Vérification…")
         st = self.status()
         if not (st and st.owner and st.pin):

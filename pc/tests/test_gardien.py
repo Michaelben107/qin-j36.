@@ -31,6 +31,18 @@ def test_first_install_full_flow(phone, adb, gardien, gardien_apk):
     assert PKG not in phone.hidden
 
 
+def test_first_install_enables_call_keys(phone, adb, gardien, gardien_apk):
+    adb.state()
+    phone.secure["enabled_accessibility_services"] = "com.other/.Svc"
+    gardien.first_install(gardien_apk, "1234")
+    assert phone.secure["enabled_accessibility_services"] == "com.other/.Svc:" + \
+        "com.qin.gardien/com.qin.gardien.CallKeysService"
+    assert phone.secure["accessibility_enabled"] == "1"
+    assert gardien.call_keys_enabled()
+    gardien.enable_call_keys()  # pas de doublon
+    assert phone.secure["enabled_accessibility_services"].count("CallKeysService") == 1
+
+
 def test_first_install_is_idempotent(installed, adb, gardien, gardien_apk):
     st = gardien.first_install(gardien_apk, "1234")
     assert st.owner

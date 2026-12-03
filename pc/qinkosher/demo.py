@@ -68,6 +68,7 @@ class FakePhone:
     hidden: set[str] = field(default_factory=set)
     latency: float = 0.0
     calls: list[list[str]] = field(default_factory=list)
+    secure: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self):
         self._lock = threading.Lock()
@@ -169,6 +170,11 @@ class FakePhone:
             return Result(0, f"Success: Device owner set to package ComponentInfo{{{ADMIN}}}")
         if sh[:2] == ["am", "broadcast"]:
             return self._broadcast(sh)
+        if sh[:3] == ["settings", "get", "secure"]:
+            return Result(0, self.secure.get(sh[3], "null"))
+        if sh[:3] == ["settings", "put", "secure"]:
+            self.secure[sh[3]] = sh[4]
+            return Result(0, "")
         return Result(1, f"/system/bin/sh: {sh[0]}: not found")
 
     def _install(self, paths: list[str]) -> Result:

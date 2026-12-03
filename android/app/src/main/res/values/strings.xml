@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Gardien</string>
+    <string name="call_keys_description">Touches du clavier pendant les appels : les touches 0 à 9, * et # fonctionnent sur l\'écran d\'appel (serveurs vocaux, codes).</string>
 </resources>

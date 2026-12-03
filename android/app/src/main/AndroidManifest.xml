@@ -61,6 +61,20 @@
             </intent-filter>
         </receiver>
 
+        <!-- Touches du clavier physique pendant un appel -->
+        <service
+            android:name=".CallKeysService"
+            android:exported="true"
+            android:label="Touches pendant les appels"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/call_keys" />
+        </service>
+
         <!-- Fin des 10 minutes de maintenance -->
         <receiver
             android:name=".RelockReceiver"
