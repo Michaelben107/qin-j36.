@@ -187,12 +187,23 @@ def _call_and_press(keys, number="0800000000"):
         press_hw_key(key)
         time.sleep(1.2)
     text = screen_text().replace(" ", "")
-    log = sh("logcat", "-d", "-s", "QinCallKeys:*", "InputDispatcher:*", "InputReader:*")
-    adb.run("emu", "gsm", "cancel", number)
-    time.sleep(2)
+    log = sh("logcat", "-d", "-s", "QinCallKeys:*")
+    hang_up_all()
+    return text, log
+
+
+def hang_up_all():
+    for _ in range(5):
+        out = adb.run("emu", "gsm", "list").out
+        nums = re.findall(r"(?:inbound|outbound)\s+(?:from|to)\s+(\S+)", out)
+        if not nums and "state=ACTIVE" not in sh("dumpsys", "telecom") and "state=ON_HOLD" not in sh("dumpsys", "telecom"):
+            break
+        for n in nums:
+            adb.run("emu", "gsm", "cancel", n)
+        sh("input", "keyevent", "6")  # ENDCALL
+        time.sleep(2)
     sh("input", "keyevent", "3")
     time.sleep(1)
-    return text, log
 
 
 LINUX_KEYS = {"1": 2, "2": 3, "3": 4, "4": 5, "5": 6, "6": 7, "7": 8, "8": 9, "9": 10, "0": 11}

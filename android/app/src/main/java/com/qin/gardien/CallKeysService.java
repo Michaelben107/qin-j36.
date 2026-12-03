@@ -37,7 +37,8 @@ public class CallKeysService extends AccessibilityService {
     protected void onServiceConnected() {
         Log.i(TAG, "service actif");
     }
-    private int pendingKey = 0;
+    /** Touches dont on a « avalé » l'appui : on avale aussi leur relâchement, et seulement elles. */
+    private final java.util.Set<Integer> consumed = new java.util.HashSet<>();
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
@@ -55,29 +56,31 @@ public class CallKeysService extends AccessibilityService {
         if (digit == null) return false;
         boolean call = inCall();
         if (e.getAction() == KeyEvent.ACTION_DOWN) Log.i(TAG, "touche " + digit + " appel=" + call);
-        if (!call) return false;
-        if (e.getAction() == KeyEvent.ACTION_DOWN) {
-            if (e.getRepeatCount() > 0) return true;
-            if (press(digit)) {
-                Log.i(TAG, "pavé : " + digit);
-                return true;
-            }
-            // Pavé fermé : on l'ouvre, puis on réessaie un instant après.
-            if (openDialpad()) {
-                Log.i(TAG, "pavé ouvert");
-                pendingKey = e.getKeyCode();
-                handler.postDelayed(() -> {
-                    String d = digitFor(pendingKey);
-                    if (d != null) Log.i(TAG, "pavé (après ouverture) : " + d + " " + press(d));
-                    pendingKey = 0;
-                }, 300);
-                return true;
-            }
-            Log.w(TAG, "écran d'appel introuvable");
-            return false;
+        if (e.getAction() == KeyEvent.ACTION_UP) return consumed.remove(e.getKeyCode());
+        if (!call || e.getAction() != KeyEvent.ACTION_DOWN) return false;
+        if (e.getRepeatCount() > 0) return consumed.contains(e.getKeyCode());
+        if (press(digit)) {
+            Log.i(TAG, "pavé : " + digit);
+            consumed.add(e.getKeyCode());
+            return true;
         }
-        // ACTION_UP : on avale aussi le relâchement des touches qu'on a traitées
-        return true;
+        // Pavé fermé : on l'ouvre, puis on réessaie (le pavé met un instant à s'afficher).
+        if (openDialpad()) {
+            Log.i(TAG, "pavé ouvert");
+            retryPress(digit, 0);
+            consumed.add(e.getKeyCode());
+            return true;
+        }
+        Log.w(TAG, "écran d'appel introuvable");
+        return false;
+    }
+
+    private void retryPress(String digit, int attempt) {
+        handler.postDelayed(() -> {
+            boolean ok = press(digit);
+            Log.i(TAG, "pavé (après ouverture) : " + digit + " essai " + attempt + " " + ok);
+            if (!ok && attempt < 5) retryPress(digit, attempt + 1);
+        }, 150L * (attempt + 1));
     }
 
     static String digitFor(int keyCode) {
@@ -115,23 +118,39 @@ public class CallKeysService extends AccessibilityService {
         AccessibilityNodeInfo root = callRoot();
         if (root == null) return false;
         AccessibilityNodeInfo toggle = findDialpadToggle(root);
-        return toggle != null && click(toggle);
+        if (toggle == null) return false;
+        if ((toggle.isCheckable() && toggle.isChecked()) || toggle.isSelected()) {
+            return true;  // déjà ouvert : surtout ne pas le refermer
+        }
+        return click(toggle);
     }
 
+    /** La fenêtre de l'écran d'appel (la plus grande fenêtre de l'appli Téléphone). */
     private AccessibilityNodeInfo callRoot() {
         String dialer = dialerPackage();
+        AccessibilityNodeInfo best = null;
+        int bestArea = -1;
         List<AccessibilityWindowInfo> windows = getWindows();
         if (windows != null) {
             for (AccessibilityWindowInfo w : windows) {
                 AccessibilityNodeInfo r = w.getRoot();
-                if (r != null && r.getPackageName() != null
-                        && (dialer == null || dialer.contentEquals(r.getPackageName())
-                        || r.getPackageName().toString().contains("incallui"))) {
-                    return r;
+                if (r == null || r.getPackageName() == null) continue;
+                String pkg = r.getPackageName().toString();
+                if ((dialer != null && dialer.equals(pkg)) || pkg.contains("incallui") || pkg.contains("dialer")) {
+                    r.refresh();
+                    android.graphics.Rect b = new android.graphics.Rect();
+                    w.getBoundsInScreen(b);
+                    int area = b.width() * b.height();
+                    if (area > bestArea) {
+                        best = r;
+                        bestArea = area;
+                    }
                 }
             }
         }
+        if (best != null) return best;
         AccessibilityNodeInfo r = getRootInActiveWindow();
+        if (r != null) r.refresh();
         return r;
     }
 
