@@ -1,7 +1,11 @@
 import os
 import sys
 
+import tempfile
+
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ["QINKOSHER_LANG"] = "fr"
+os.environ["QINKOSHER_SETTINGS"] = os.path.join(tempfile.mkdtemp(), "qinkosher-test.ini")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 

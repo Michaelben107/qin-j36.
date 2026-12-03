@@ -28,7 +28,8 @@ def make_app(argv=None) -> QApplication:
     app.setApplicationName("Qin J36 – Gardien")
     T.load_fonts()
     app.setFont(T.font(13))
-    app.setStyleSheet(T.stylesheet())
+    from . import i18n
+    T.apply_language(i18n.saved_lang())
     return app
 
 
@@ -89,6 +90,7 @@ def main(argv=None) -> int:
             adb = Adb()
         w = MainWindow(adb, find_gardien_apk())
         w.show()
+        app._qin_window = w
         return app.exec()
     except Exception:  # noqa: BLE001
         _crash_report(traceback.format_exc())

@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import os
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase
+
+from .. import i18n
 
 TEKHELET = "#23408E"
 TEKHELET_DARK = "#1A3170"
@@ -59,7 +62,18 @@ def color(hex_: str, alpha: float = 1.0) -> QColor:
     return c
 
 
+def apply_language(code: str) -> None:
+    """Change la langue de toute l'appli (l'hébreu passe l'interface de droite à gauche)."""
+    from PySide6.QtWidgets import QApplication
+    i18n.set_lang(code)
+    app = QApplication.instance()
+    if app is not None:
+        app.setLayoutDirection(Qt.RightToLeft if i18n.is_rtl() else Qt.LeftToRight)
+        app.setStyleSheet(stylesheet())
+
+
 def stylesheet() -> str:
+    side = "right" if i18n.is_rtl() else "left"
     return f"""
 * {{ font-family: "{FAMILY}"; }}
 QWidget {{ color: {INK}; }}
@@ -71,7 +85,7 @@ QToolTip {{ background: {INK}; color: white; border: none; padding: 6px 8px; bor
 #SideCaption {{ color: rgba(255,255,255,0.78); font-size: 12px; }}
 #SideFoot {{ color: rgba(255,255,255,0.45); font-size: 11px; }}
 #NavButton {{
-    text-align: left; padding: 10px 14px; border: none; border-radius: 9px;
+    text-align: {side}; padding: 10px 14px; border: none; border-radius: 9px;
     color: rgba(255,255,255,0.74); font-size: 14px; background: transparent;
 }}
 #NavButton:hover:!checked {{ background: rgba(255,255,255,0.08); color: white; }}
@@ -118,6 +132,12 @@ QPushButton#Quiet:hover {{ background: {TEKHELET_SOFT}; }}
 QPushButton#IconButton {{ background: transparent; border: 1px solid transparent; padding: 6px; border-radius: 8px; }}
 QPushButton#IconButton:hover {{ background: #E9EDF5; }}
 
+#LangButton {{
+    background: transparent; border: none; border-radius: 7px; padding: 5px 9px;
+    color: rgba(255,255,255,0.55); font-size: 12px; font-weight: 500;
+}}
+#LangButton:hover {{ color: white; background: rgba(255,255,255,0.08); }}
+#LangButton:checked {{ color: white; background: rgba(255,255,255,0.16); }}
 #Segment {{ background: #E8ECF4; border-radius: 10px; }}
 #Segment QPushButton {{
     background: transparent; border: none; border-radius: 8px; padding: 7px 14px;

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="pin" type="id" />
+    <item name="unlock" type="id" />
+    <item name="lock_now" type="id" />
+    <item name="usb_debugging" type="id" />
+</resources>

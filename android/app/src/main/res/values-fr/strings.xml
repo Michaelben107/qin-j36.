@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gardien</string>
+    <string name="pin_hint">Code PIN</string>
+    <string name="unlock_minutes">Déverrouiller %1$d minutes</string>
+    <string name="enable_usb_debugging">Activer le débogage USB</string>
+    <string name="open_dev_options">Ouvrez Paramètres > Options pour les développeurs</string>
+    <string name="lock_now">Verrouiller maintenant</string>
+    <string name="phone_locked">Téléphone verrouillé</string>
+    <string name="too_many_tries_wait">Trop d\'essais. Réessayez dans %1$d s</string>
+    <string name="unlocked">Déverrouillé</string>
+    <string name="blocked_5_min">Trop d\'essais : bloqué 5 minutes</string>
+    <string name="wrong_pin">Code incorrect</string>
+    <string name="not_installed">Pas encore installé.\nUtilisez l\'appli PC « Installer le Gardien ».</string>
+    <string name="setup_mode">Mode installation : le téléphone n\'est pas encore verrouillé.\nTerminez la configuration avec l\'appli PC.</string>
+    <string name="maintenance_left">Déverrouillé encore %1$d:%2$02d\n\n1. Activez le débogage USB\n2. Branchez le téléphone au PC</string>
+    <string name="protected_">Téléphone protégé ✓</string>
+    <string name="call_keys_label">Touches pendant les appels</string>
+    <string name="call_keys_description">Touches du clavier pendant les appels : les touches 0 à 9, * et # fonctionnent sur l\'écran d\'appel (serveurs vocaux, codes).</string>
+</resources>

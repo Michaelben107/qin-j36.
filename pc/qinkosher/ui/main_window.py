@@ -11,14 +11,15 @@ from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QButtonGroup, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow,
                                QProgressBar, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
-from .. import __version__, profiles
+from ..i18n import tr
+from .. import __version__, i18n, profiles
 from ..adb import Adb
 from ..gardien import BUNDLE_EXT, PKG, Gardien, GardienError, InstallReport, Status
 from . import icons, theme as T
 from .widgets import (AppRow, ConfirmDialog, PinDialog, Seal, Segmented, StepRow, ToastHost, hline, label)
 from .worker import Runner
 
-APK_FILTER = "Applis Android (*.apk *.xapk *.apks *.apkm)"
+APK_FILTER = tr("Applis Android (*.apk *.xapk *.apks *.apkm)")
 STATUS_EVERY = 6.0  # secondes entre deux lectures d'état quand le téléphone est branché
 
 
@@ -28,6 +29,7 @@ class MainWindow(QMainWindow):
         self.adb = adb
         self.gardien = Gardien(adb)
         self.apk = apk_path
+        self.poll_ms = poll_ms
         self.runner = Runner(self)
         self.device = "none"
         self.status: Optional[Status] = None
@@ -38,7 +40,7 @@ class MainWindow(QMainWindow):
         self._last_status = 0.0
         self._maint_deadline = 0.0
 
-        self.setWindowTitle("Qin J36 – Gardien")
+        self.setWindowTitle(tr("Qin J36 – Gardien"))
         self.setWindowIcon(icons.app_icon())
         self.resize(1160, 760)
         self.setMinimumSize(940, 620)
@@ -76,7 +78,7 @@ class MainWindow(QMainWindow):
 
         v.addWidget(label("Qin J36", "Brand"))
         v.addSpacing(2)
-        v.addWidget(label("Contrôle du téléphone", "BrandSub"))
+        v.addWidget(label(tr("Contrôle du téléphone"), "BrandSub"))
         v.addSpacing(26)
 
         self.seal = Seal()
@@ -90,8 +92,8 @@ class MainWindow(QMainWindow):
 
         self.nav = QButtonGroup(self)
         self.nav_buttons: dict[str, QPushButton] = {}
-        for key, text, ic in (("apps", "Applications", "apps"), ("install", "Installation", "install"),
-                              ("security", "Sécurité", "shield"), ("profiles", "Profils", "layers")):
+        for key, text, ic in (("apps", tr("Applications"), "apps"), ("install", tr("Installation"), "install"),
+                              ("security", tr("Sécurité"), "shield"), ("profiles", tr("Profils"), "layers")):
             b = QPushButton(text)
             b.setObjectName("NavButton")
             b.setIcon(icons.icon(ic, "#FFFFFF", 18))
@@ -104,6 +106,22 @@ class MainWindow(QMainWindow):
             v.addWidget(b)
             v.addSpacing(4)
         v.addStretch()
+        langs = QHBoxLayout()
+        langs.setSpacing(4)
+        self.lang_buttons: dict[str, QPushButton] = {}
+        for code, text in (("fr", "FR"), ("en", "EN"), ("he", "עב")):
+            b = QPushButton(text)
+            b.setObjectName("LangButton")
+            b.setCheckable(True)
+            b.setChecked(code == i18n.lang())
+            b.setCursor(Qt.PointingHandCursor)
+            b.setToolTip(i18n.LANGS[code])
+            b.clicked.connect(lambda _=False, c=code: self.switch_language(c))
+            langs.addWidget(b)
+            self.lang_buttons[code] = b
+        langs.addStretch()
+        v.addLayout(langs)
+        v.addSpacing(10)
         self.side_foot = label("", "SideFoot")
         self.side_foot.setWordWrap(True)
         v.addWidget(self.side_foot)
@@ -184,9 +202,9 @@ class MainWindow(QMainWindow):
     # ---------------------------------------------------------------- Applications
 
     def _page_apps(self) -> QWidget:
-        self.btn_refresh = self._icon_button("refresh", "Actualiser (F5)", self.refresh)
-        self.btn_add = self._primary("Ajouter des applis", "plus", self.add_apps)
-        page, v, self.apps_sub = self._page("Applications", "", [self.btn_refresh, self.btn_add])
+        self.btn_refresh = self._icon_button("refresh", tr("Actualiser (F5)"), self.refresh)
+        self.btn_add = self._primary(tr("Ajouter des applis"), "plus", self.add_apps)
+        page, v, self.apps_sub = self._page(tr("Applications"), "", [self.btn_refresh, self.btn_add])
 
         self.banner = QFrame()
         self.banner.setObjectName("Banner")
@@ -196,7 +214,7 @@ class MainWindow(QMainWindow):
         self.banner_icon.setPixmap(icons.pixmap("alert", "#8A5A12", 18))
         self.banner_text = QLabel()
         self.banner_text.setWordWrap(True)
-        self.banner_btn = QPushButton("Verrouiller maintenant")
+        self.banner_btn = QPushButton(tr("Verrouiller maintenant"))
         self.banner_btn.clicked.connect(self.lock_phone)
         bl.addWidget(self.banner_icon, 0, Qt.AlignTop)
         bl.addSpacing(6)
@@ -214,15 +232,15 @@ class MainWindow(QMainWindow):
         tools.setContentsMargins(0, 0, 0, 14)
         self.search = QLineEdit()
         self.search.setObjectName("Search")
-        self.search.setPlaceholderText("Rechercher une appli")
+        self.search.setPlaceholderText(tr("Rechercher une appli"))
         self.search.setClearButtonEnabled(True)
         self.search.addAction(QAction(icons.icon("search", T.FAINT, 16), "", self.search),
                               QLineEdit.LeadingPosition)
         self.search.textChanged.connect(self.apply_filter)
         tools.addWidget(self.search, 1)
         tools.addSpacing(12)
-        self.filter = Segmented([("all", "Toutes"), ("visible", "Visibles"), ("hidden", "Cachées"),
-                                 ("browsers", "Navigateurs")])
+        self.filter = Segmented([("all", tr("Toutes")), ("visible", tr("Visibles")), ("hidden", tr("Cachées")),
+                                 ("browsers", tr("Navigateurs"))])
         self.filter.changed.connect(lambda _k: self.apply_filter())
         tools.addWidget(self.filter)
         v.addWidget(self.tools)
@@ -240,7 +258,7 @@ class MainWindow(QMainWindow):
         self.rows_layout = QVBoxLayout(self.rows_host)
         self.rows_layout.setContentsMargins(0, 0, 0, 0)
         self.rows_layout.setSpacing(0)
-        self.no_match = label("Aucune appli ne correspond.", "Muted")
+        self.no_match = label(tr("Aucune appli ne correspond."), "Muted")
         self.no_match.setAlignment(Qt.AlignCenter)
         self.no_match.setMinimumHeight(120)
         self.rows_layout.addWidget(self.no_match)
@@ -262,7 +280,7 @@ class MainWindow(QMainWindow):
         self.empty_body = label("", "Body", wrap=True)
         self.empty_body.setAlignment(Qt.AlignCenter)
         self.empty_body.setFixedWidth(520)
-        self.empty_btn = self._primary("Aller à l'installation", "install", lambda: self.go("install"))
+        self.empty_btn = self._primary(tr("Aller à l'installation"), "install", lambda: self.go("install"))
         ev.addWidget(self.empty_icon)
         ev.addSpacing(14)
         ev.addWidget(self.empty_title)
@@ -297,38 +315,38 @@ class MainWindow(QMainWindow):
     # ---------------------------------------------------------------- Installation
 
     def _page_install(self) -> QWidget:
-        page, v, _ = self._page("Installation", "Préparer un Qin J36 neuf. Chaque étape se coche toute seule.")
+        page, v, _ = self._page(tr("Installation"), tr("Préparer un Qin J36 neuf. Chaque étape se coche toute seule."))
         panel = QFrame()
         panel.setObjectName("Panel")
         pv = QVBoxLayout(panel)
         pv.setContentsMargins(28, 10, 28, 10)
         self.steps = [
-            StepRow(1, "Préparer le téléphone",
-                    "Réinitialisez-le sans ajouter de compte Google. Activez le débogage USB : Paramètres, "
+            StepRow(1, tr("Préparer le téléphone"),
+                    tr("Réinitialisez-le sans ajouter de compte Google. Activez le débogage USB : Paramètres, "
                     "À propos, appuyez 7 fois sur Numéro de version, puis Options pour les développeurs. "
-                    "Branchez-le et acceptez l'autorisation sur l'écran."),
-            StepRow(2, "Installer le Gardien",
-                    "Il devient propriétaire du téléphone, cache les navigateurs et toutes les applis "
-                    "non autorisées. Vous choisirez le code PIN."),
-            StepRow(3, "Choisir les applis visibles",
-                    "Par défaut : téléphone, SMS, contacts, appareil photo, galerie, Waze, Gmail, WhatsApp. "
-                    "Ajustez dans Applications."),
-            StepRow(4, "Connecter les comptes",
-                    "Sur le téléphone, connectez Gmail, WhatsApp et Waze maintenant. Après le verrouillage, "
-                    "il faudra le PIN pour le faire."),
-            StepRow(5, "Verrouiller",
-                    "Bloque l'installation d'applis, le mode développeur et la réinitialisation."),
+                    "Branchez-le et acceptez l'autorisation sur l'écran.")),
+            StepRow(2, tr("Installer le Gardien"),
+                    tr("Il devient propriétaire du téléphone, cache les navigateurs et toutes les applis "
+                    "non autorisées. Vous choisirez le code PIN.")),
+            StepRow(3, tr("Choisir les applis visibles"),
+                    tr("Par défaut : téléphone, SMS, contacts, appareil photo, galerie, Waze, Gmail, WhatsApp. "
+                    "Ajustez dans Applications.")),
+            StepRow(4, tr("Connecter les comptes"),
+                    tr("Sur le téléphone, connectez Gmail, WhatsApp et Waze maintenant. Après le verrouillage, "
+                    "il faudra le PIN pour le faire.")),
+            StepRow(5, tr("Verrouiller"),
+                    tr("Bloque l'installation d'applis, le mode développeur et la réinitialisation.")),
         ]
-        self.btn_install = self._primary("Installer le Gardien", "install", self.first_install)
+        self.btn_install = self._primary(tr("Installer le Gardien"), "install", self.first_install)
         self.install_strip = self._progress_strip()
         self.steps[1].extra.addWidget(self.btn_install, 0, Qt.AlignLeft)
         self.steps[1].extra.addWidget(self.install_strip)
-        open_list = QPushButton("Ouvrir la liste des applis")
+        open_list = QPushButton(tr("Ouvrir la liste des applis"))
         open_list.setObjectName("Quiet")
         open_list.setCursor(Qt.PointingHandCursor)
         open_list.clicked.connect(lambda: self.go("apps"))
         self.steps[2].extra.addWidget(open_list, 0, Qt.AlignLeft)
-        self.btn_lock_step = self._primary("Verrouiller le téléphone", "lock", self.lock_phone)
+        self.btn_lock_step = self._primary(tr("Verrouiller le téléphone"), "lock", self.lock_phone)
         self.steps[4].extra.addWidget(self.btn_lock_step, 0, Qt.AlignLeft)
         for i, s in enumerate(self.steps):
             if i:
@@ -364,19 +382,19 @@ class MainWindow(QMainWindow):
         return f
 
     def _page_security(self) -> QWidget:
-        page, v, _ = self._page("Sécurité", "Le code PIN et le verrouillage du téléphone.")
-        self.btn_pin = self._secondary("Changer le code PIN", self.change_pin)
-        self.btn_lock = self._primary("Verrouiller le téléphone", "lock", self.lock_phone)
+        page, v, _ = self._page(tr("Sécurité"), tr("Le code PIN et le verrouillage du téléphone."))
+        self.btn_pin = self._secondary(tr("Changer le code PIN"), self.change_pin)
+        self.btn_lock = self._primary(tr("Verrouiller le téléphone"), "lock", self.lock_phone)
         v.addWidget(self._section(
-            "Code PIN",
-            "Sur le téléphone, l'appli Gardien demande ce code pour ouvrir 10 minutes de modifications. "
-            "Après 5 erreurs, elle se bloque 5 minutes.", self.btn_pin))
+            tr("Code PIN"),
+            tr("Sur le téléphone, l'appli Gardien demande ce code pour ouvrir 10 minutes de modifications. "
+            "Après 5 erreurs, elle se bloque 5 minutes."), self.btn_pin))
         v.addSpacing(14)
         v.addWidget(self._section(
-            "Verrouillage",
-            "Une fois verrouillé, le téléphone refuse toute modification et ne parle plus au PC. "
+            tr("Verrouillage"),
+            tr("Une fois verrouillé, le téléphone refuse toute modification et ne parle plus au PC. "
             "Pour changer quelque chose : ouvrez l'appli Gardien sur le téléphone, tapez le PIN, "
-            "activez le débogage USB et rebranchez-le. Tout se reverrouille seul après 10 minutes.",
+            "activez le débogage USB et rebranchez-le. Tout se reverrouille seul après 10 minutes."),
             self.btn_lock))
         v.addSpacing(14)
         blocked = QFrame()
@@ -384,13 +402,13 @@ class MainWindow(QMainWindow):
         bv = QVBoxLayout(blocked)
         bv.setContentsMargins(24, 20, 24, 20)
         bv.setSpacing(10)
-        bv.addWidget(label("Ce que le Gardien bloque", "SectionTitle"))
-        for text in ("Les navigateurs : les liens web ne s'ouvrent pas, même depuis un mail ou WhatsApp",
-                     "L'installation d'applis depuis le téléphone",
-                     "La désinstallation des applis et l'effacement de leurs données",
-                     "Le mode développeur et le débogage USB",
-                     "La réinitialisation depuis les paramètres",
-                     "Le mode sans échec et l'ajout d'utilisateurs"):
+        bv.addWidget(label(tr("Ce que le Gardien bloque"), "SectionTitle"))
+        for text in (tr("Les navigateurs : les liens web ne s'ouvrent pas, même depuis un mail ou WhatsApp"),
+                     tr("L'installation d'applis depuis le téléphone"),
+                     tr("La désinstallation des applis et l'effacement de leurs données"),
+                     tr("Le mode développeur et le débogage USB"),
+                     tr("La réinitialisation depuis les paramètres"),
+                     tr("Le mode sans échec et l'ajout d'utilisateurs")):
             row = QHBoxLayout()
             ic = QLabel()
             ic.setPixmap(icons.pixmap("check", T.GREEN, 16))
@@ -400,11 +418,11 @@ class MainWindow(QMainWindow):
             bv.addLayout(row)
         v.addWidget(blocked)
         v.addSpacing(14)
-        self.btn_diag = self._secondary("Créer le rapport…", self.save_diagnostic)
+        self.btn_diag = self._secondary(tr("Créer le rapport…"), self.save_diagnostic)
         v.addWidget(self._section(
-            "Rapport de diagnostic",
-            "Enregistre dans un fichier les informations techniques du téléphone branché (appli Téléphone, "
-            "clavier, capteurs, applis). Utile pour comprendre un problème.", self.btn_diag))
+            tr("Rapport de diagnostic"),
+            tr("Enregistre dans un fichier les informations techniques du téléphone branché (appli Téléphone, "
+            "clavier, capteurs, applis). Utile pour comprendre un problème."), self.btn_diag))
         v.addStretch()
         return page
 
@@ -432,30 +450,48 @@ class MainWindow(QMainWindow):
         return w
 
     def _page_profiles(self) -> QWidget:
-        page, v, _ = self._page("Profils", "Enregistrez une liste d'applis pour préparer d'autres téléphones "
-                                           "à l'identique.")
+        page, v, _ = self._page(tr("Profils"), tr("Enregistrez une liste d'applis pour préparer d'autres téléphones "
+                                           "à l'identique."))
         panel = QFrame()
         panel.setObjectName("Panel")
         pv = QVBoxLayout(panel)
         pv.setContentsMargins(24, 4, 24, 4)
-        self.btn_save = self._secondary("Enregistrer…", self.save_profile)
-        self.btn_load = self._secondary("Choisir un fichier…", self.load_profile)
-        self.btn_reset = self._secondary("Rétablir", self.reset_defaults)
-        pv.addWidget(self._action_row("save", "Enregistrer la liste actuelle",
-                                      "Crée un fichier avec les applis visibles de ce téléphone.", self.btn_save))
+        self.btn_save = self._secondary(tr("Enregistrer…"), self.save_profile)
+        self.btn_load = self._secondary(tr("Choisir un fichier…"), self.load_profile)
+        self.btn_reset = self._secondary(tr("Rétablir"), self.reset_defaults)
+        pv.addWidget(self._action_row("save", tr("Enregistrer la liste actuelle"),
+                                      tr("Crée un fichier avec les applis visibles de ce téléphone."), self.btn_save))
         pv.addWidget(hline())
-        pv.addWidget(self._action_row("open", "Appliquer un profil",
-                                      "Rend visibles exactement les applis du fichier et cache tout le reste.",
+        pv.addWidget(self._action_row("open", tr("Appliquer un profil"),
+                                      tr("Rend visibles exactement les applis du fichier et cache tout le reste."),
                                       self.btn_load))
         pv.addWidget(hline())
-        pv.addWidget(self._action_row("undo", "Revenir à la liste de départ",
-                                      "Téléphone, SMS, contacts, appareil photo, galerie, horloge, "
-                                      "calculatrice, Waze, Gmail et WhatsApp.", self.btn_reset))
+        pv.addWidget(self._action_row("undo", tr("Revenir à la liste de départ"),
+                                      tr("Téléphone, SMS, contacts, appareil photo, galerie, horloge, "
+                                      "calculatrice, Waze, Gmail et WhatsApp."), self.btn_reset))
         v.addWidget(panel)
         v.addStretch()
         return page
 
     # ================================================================== navigation
+
+    def switch_language(self, code: str) -> "MainWindow":
+        """Change de langue : la fenêtre est reconstruite dans la nouvelle langue, à la même place."""
+        if code == i18n.lang():
+            self.lang_buttons[code].setChecked(True)
+            return self
+        i18n.save_lang(code)
+        T.apply_language(code)
+        new = MainWindow(self.adb, self.apk, self.poll_ms)
+        new.known_locked = self.known_locked
+        new.setGeometry(self.geometry())
+        new.go(self.current_page())
+        new.show()
+        from PySide6.QtWidgets import QApplication
+        QApplication.instance()._qin_window = new
+        self.replaced_by = new
+        self.close()
+        return new
 
     def go(self, key: str) -> None:
         self.pages.setCurrentIndex(self.page_index[key])
@@ -558,12 +594,12 @@ class MainWindow(QMainWindow):
         ph = self.phase()
         self.seal.set_state(ph, self._maint_left_ms())
         captions = dict(Seal.STATES)
-        cap = captions[ph][1]
+        cap = tr(captions[ph][1])
         if ph == "locked" and self.device != "device":
-            cap = "Téléphone protégé\n(débranché)"
+            cap = tr("Téléphone protégé\n(débranché)")
         self.seal_caption.setText(cap)
-        ver = f"Gardien {self.status.version}\n" if self.status else ""
-        self.side_foot.setText(f"{ver}Appli PC {__version__}")
+        ver = tr("Gardien {v}", v=self.status.version) + "\n" if self.status else ""
+        self.side_foot.setText(ver + tr("Appli PC {v}", v=__version__))
         self._update_apps()
         self._update_steps()
         ed = self.editable()
@@ -591,24 +627,24 @@ class MainWindow(QMainWindow):
             self._clear_rows()
             self.apps_sub.setText("")
             if ph == "unauthorized":
-                self._set_empty("phone", "Autorisez cet ordinateur",
-                                "Sur l'écran du téléphone, appuyez sur Autoriser. Cochez « Toujours autoriser "
-                                "depuis cet ordinateur » pour ne plus avoir à le refaire.")
+                self._set_empty("phone", tr("Autorisez cet ordinateur"),
+                                tr("Sur l'écran du téléphone, appuyez sur Autoriser. Cochez « Toujours autoriser "
+                                "depuis cet ordinateur » pour ne plus avoir à le refaire."))
             elif ph == "offline":
-                self._set_empty("usb", "Le téléphone ne répond pas",
-                                "Déverrouillez son écran, puis débranchez et rebranchez le câble.")
+                self._set_empty("usb", tr("Le téléphone ne répond pas"),
+                                tr("Déverrouillez son écran, puis débranchez et rebranchez le câble."))
             elif self.device == "device":
-                self._set_empty("shield", "Le Gardien n'est pas encore installé",
-                                "Suivez l'installation pour protéger ce téléphone. Elle prend deux minutes.",
+                self._set_empty("shield", tr("Le Gardien n'est pas encore installé"),
+                                tr("Suivez l'installation pour protéger ce téléphone. Elle prend deux minutes."),
                                 button=True)
             elif self.known_locked:
-                self._set_empty("lock", "Téléphone protégé",
-                                "Pour le modifier : ouvrez l'appli Gardien sur le téléphone, tapez le PIN, "
-                                "activez le débogage USB et rebranchez-le.")
+                self._set_empty("lock", tr("Téléphone protégé"),
+                                tr("Pour le modifier : ouvrez l'appli Gardien sur le téléphone, tapez le PIN, "
+                                "activez le débogage USB et rebranchez-le."))
             else:
-                self._set_empty("usb", "Branchez le Qin J36",
-                                "Avec un câble USB, débogage USB activé. Si le téléphone est déjà protégé, "
-                                "ouvrez d'abord l'appli Gardien sur le téléphone et tapez le PIN.")
+                self._set_empty("usb", tr("Branchez le Qin J36"),
+                                tr("Avec un câble USB, débogage USB activé. Si le téléphone est déjà protégé, "
+                                "ouvrez d'abord l'appli Gardien sur le téléphone et tapez le PIN."))
             self._update_banner()
             return
 
@@ -619,10 +655,10 @@ class MainWindow(QMainWindow):
         n_vis = sum(1 for a in apps if a.allowed)
         n_hid = sum(1 for a in apps if not a.allowed)
         n_br = sum(1 for a in apps if a.browser)
-        self.apps_sub.setText(f"{n_vis} visibles sur le téléphone, {n_hid} cachées")
-        self.filter.set_count("visible", f"Visibles  {n_vis}")
-        self.filter.set_count("hidden", f"Cachées  {n_hid}")
-        self.filter.set_count("browsers", f"Navigateurs  {n_br}")
+        self.apps_sub.setText(tr("{vis} visibles sur le téléphone, {hid} cachées", vis=n_vis, hid=n_hid))
+        self.filter.set_count("visible", tr("Visibles  {n}", n=n_vis))
+        self.filter.set_count("hidden", tr("Cachées  {n}", n=n_hid))
+        self.filter.set_count("browsers", tr("Navigateurs  {n}", n=n_br))
         ed = self.editable()
         for row in self.rows.values():
             row.set_editable(ed)
@@ -634,22 +670,22 @@ class MainWindow(QMainWindow):
         show = False
         if ph == "maintenance":
             m, s = divmod(self._maint_left_ms() // 1000, 60)
-            self.banner_text.setText(f"Maintenance ouverte encore {m}:{s:02d}. Vos changements sont appliqués "
-                                     f"tout de suite ; verrouillez quand vous avez fini.")
+            self.banner_text.setText(tr("Maintenance ouverte encore {t}. Vos changements sont appliqués tout de "
+                                        "suite ; verrouillez quand vous avez fini.", t=f"{m}:{s:02d}"))
             self.banner_btn.setVisible(True)
             show = True
         elif ph == "open" and self.status and self.status.pin:
-            self.banner_text.setText("Le téléphone n'est pas encore verrouillé : n'importe qui peut encore "
-                                     "le modifier.")
+            self.banner_text.setText(tr("Le téléphone n'est pas encore verrouillé : n'importe qui peut encore "
+                                     "le modifier."))
             self.banner_btn.setVisible(True)
             show = True
         elif ph == "locked" and self.device == "device":
-            self.banner_text.setText("Téléphone verrouillé : entrez le PIN dans l'appli Gardien du téléphone "
-                                     "pour faire des changements.")
+            self.banner_text.setText(tr("Téléphone verrouillé : entrez le PIN dans l'appli Gardien du téléphone "
+                                     "pour faire des changements."))
             self.banner_btn.setVisible(False)
             show = True
         if self.status and self.status.error:
-            self.banner_text.setText(f"Le Gardien signale un problème : {self.status.error}")
+            self.banner_text.setText(tr("Le Gardien signale un problème : {e}", e=self.status.error))
             show = True
         self.banner.setVisible(show)
         self.banner_gap.setVisible(show)
@@ -703,13 +739,13 @@ class MainWindow(QMainWindow):
         for i, (step, d) in enumerate(zip(self.steps, done)):
             step.set_done(d, current == i)
         self.btn_install.setEnabled(self.device == "device" and not (st and st.owner and st.locked))
-        self.btn_install.setText("Réinstaller le Gardien" if st and st.owner else "Installer le Gardien")
+        self.btn_install.setText(tr("Réinstaller le Gardien") if st and st.owner else tr("Installer le Gardien"))
         self.btn_lock_step.setEnabled(self.editable() and bool(st and st.pin))
 
     # ================================================================== actions
 
     def on_error(self, e: Exception) -> None:
-        msg = str(e) if isinstance(e, GardienError) else f"Erreur inattendue : {e}"
+        msg = str(e) if isinstance(e, GardienError) else tr("Erreur inattendue : {e}", e=e)
         self.toast(msg, "error", 5000)
         self._need_status = True
 
@@ -750,22 +786,23 @@ class MainWindow(QMainWindow):
 
         def done(st):
             self.apply_status(st)
-            self.toast(f"{name} est {'visible' if on else 'caché'} sur le téléphone.", "ok", 1800)
+            msg = "{name} est visible sur le téléphone." if on else "{name} est caché sur le téléphone."
+            self.toast(tr(msg, name=name), "ok", 1800)
 
         self.runner.submit(work, done, failed)
 
     # -- fichiers (remplaçables dans les tests)
 
     def pick_apks(self) -> list[str]:
-        files, _ = QFileDialog.getOpenFileNames(self, "Choisir des applis", "", APK_FILTER)
+        files, _ = QFileDialog.getOpenFileNames(self, tr("Choisir des applis"), "", APK_FILTER)
         return files
 
     def pick_save(self) -> str:
-        path, _ = QFileDialog.getSaveFileName(self, "Enregistrer le profil", "profil-qin.json", "Profil (*.json)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("Enregistrer le profil"), "profil-qin.json", tr("Profil (*.json)"))
         return path
 
     def pick_open(self) -> str:
-        path, _ = QFileDialog.getOpenFileName(self, "Appliquer un profil", "", "Profil (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Appliquer un profil"), "", tr("Profil (*.json)"))
         return path
 
     def ask_pin(self, title: str) -> Optional[str]:
@@ -779,7 +816,7 @@ class MainWindow(QMainWindow):
 
     def add_apps(self, paths: Optional[list[str]] = None) -> None:
         if not self.editable():
-            self.toast("Branchez un téléphone protégé par le Gardien (ou en maintenance) pour ajouter des applis.",
+            self.toast(tr("Branchez un téléphone protégé par le Gardien (ou en maintenance) pour ajouter des applis."),
                        "warn")
             return
         paths = paths or self.pick_apks()
@@ -791,7 +828,7 @@ class MainWindow(QMainWindow):
         strip = self.strip
         strip.setVisible(True)
         strip.bar.setValue(0)
-        strip.text.setText("Préparation…")
+        strip.text.setText(tr("Préparation…"))
 
         def progress(p, m):
             strip.bar.setValue(p)
@@ -801,8 +838,8 @@ class MainWindow(QMainWindow):
             strip.setVisible(False)
             n = len(rep.installed)
             if n:
-                self.toast(f"{n} appli{'s' if n > 1 else ''} installée{'s' if n > 1 else ''} et rendue"
-                           f"{'s' if n > 1 else ''} visible{'s' if n > 1 else ''}.", "ok")
+                msg = "{n} applis installées et rendues visibles." if n > 1 else "{n} appli installée et rendue visible."
+                self.toast(tr(msg, n=n), "ok")
             for name, why in rep.failed:
                 self.toast(f"{name} : {why}", "error", 6000)
 
@@ -859,12 +896,12 @@ class MainWindow(QMainWindow):
 
     def first_install(self) -> None:
         if self.device != "device":
-            self.toast("Branchez d'abord le téléphone (étape 1).", "warn")
+            self.toast(tr("Branchez d'abord le téléphone (étape 1)."), "warn")
             return
         if not self.apk or not os.path.isfile(self.apk):
-            self.toast("gardien.apk est introuvable à côté de QinKosher.exe.", "error", 6000)
+            self.toast(tr("gardien.apk est introuvable à côté de QinKosher.exe."), "error", 6000)
             return
-        pin = self.ask_pin("Choisir le code PIN")
+        pin = self.ask_pin(tr("Choisir le code PIN"))
         if not pin:
             return
         strip = self.install_strip
@@ -879,7 +916,7 @@ class MainWindow(QMainWindow):
         def done(st):
             strip.setVisible(False)
             self.apply_status(st)
-            self.toast("Gardien installé. Vérifiez les applis visibles, puis verrouillez.", "ok", 5000)
+            self.toast(tr("Gardien installé. Vérifiez les applis visibles, puis verrouillez."), "ok", 5000)
 
         def failed(e):
             strip.setVisible(False)
@@ -890,17 +927,17 @@ class MainWindow(QMainWindow):
                            progress=progress)
 
     def change_pin(self) -> None:
-        pin = self.ask_pin("Nouveau code PIN")
+        pin = self.ask_pin(tr("Nouveau code PIN"))
         if pin:
-            self.run(lambda: self.gardien.set_pin(pin), "Code PIN changé.")
+            self.run(lambda: self.gardien.set_pin(pin), tr("Code PIN changé."))
 
     def lock_phone(self) -> None:
         if not self.editable():
             return
-        if not self.confirm("Verrouiller le téléphone ?",
-                            "Après le verrouillage, ce PC ne pourra plus modifier le téléphone sans le PIN. "
-                            "Vérifiez que Gmail, WhatsApp et Waze sont connectés et que vous avez noté le PIN.",
-                            "Verrouiller"):
+        if not self.confirm(tr("Verrouiller le téléphone ?"),
+                            tr("Après le verrouillage, ce PC ne pourra plus modifier le téléphone sans le PIN. "
+                            "Vérifiez que Gmail, WhatsApp et Waze sont connectés et que vous avez noté le PIN."),
+                            tr("Verrouiller")):
             return
 
         def done(_):
@@ -909,20 +946,20 @@ class MainWindow(QMainWindow):
             self.device = "none"
             self._need_status = True
             self.update_all()
-            self.toast("Téléphone verrouillé.", "ok")
+            self.toast(tr("Téléphone verrouillé."), "ok")
 
         self.runner.submit(self.gardien.lock, done, self.on_error)
 
     # -- diagnostic
 
     def pick_report(self) -> str:
-        path, _ = QFileDialog.getSaveFileName(self, "Enregistrer le rapport", "diagnostic-qin-j36.txt",
-                                              "Texte (*.txt)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("Enregistrer le rapport"), "diagnostic-qin-j36.txt",
+                                              tr("Texte (*.txt)"))
         return path
 
     def save_diagnostic(self) -> None:
         if self.device != "device":
-            self.toast("Branchez d'abord le téléphone.", "warn")
+            self.toast(tr("Branchez d'abord le téléphone."), "warn")
             return
         path = self.pick_report()
         if not path:
@@ -935,7 +972,7 @@ class MainWindow(QMainWindow):
                 f.write(text)
             return path
 
-        self.runner.submit(work, lambda p: self.toast(f"Rapport enregistré : {os.path.basename(p)}", "ok"),
+        self.runner.submit(work, lambda p: self.toast(tr("Rapport enregistré : {f}", f=os.path.basename(p)), "ok"),
                            self.on_error, progress=lambda p, m: None)
 
     # -- profils
@@ -950,9 +987,9 @@ class MainWindow(QMainWindow):
         try:
             n = profiles.save(path, pkgs, os.path.splitext(os.path.basename(path))[0])
         except (OSError, GardienError) as e:
-            self.toast(f"Impossible d'enregistrer : {e}", "error")
+            self.toast(tr("Impossible d'enregistrer : {e}", e=e), "error")
             return
-        self.toast(f"Profil enregistré : {n} applis.", "ok")
+        self.toast(tr("Profil enregistré : {n} applis.", n=n), "ok")
 
     def load_profile(self) -> None:
         path = self.pick_open()
@@ -963,12 +1000,12 @@ class MainWindow(QMainWindow):
         except GardienError as e:
             self.toast(str(e), "error")
             return
-        self.run(lambda: self.gardien.set_allow(pkgs), f"Profil appliqué : {len(pkgs)} applis autorisées.")
+        self.run(lambda: self.gardien.set_allow(pkgs), tr("Profil appliqué : {n} applis autorisées.", n=len(pkgs)))
 
     def reset_defaults(self) -> None:
-        if self.confirm("Revenir à la liste de départ ?",
-                        "Les applis ajoutées à la main seront cachées (pas supprimées).", "Rétablir"):
-            self.run(self.gardien.init_defaults, "Liste de départ rétablie.")
+        if self.confirm(tr("Revenir à la liste de départ ?"),
+                        tr("Les applis ajoutées à la main seront cachées (pas supprimées)."), tr("Rétablir")):
+            self.run(self.gardien.init_defaults, tr("Liste de départ rétablie."))
 
     def closeEvent(self, e):
         self.poll_timer.stop()

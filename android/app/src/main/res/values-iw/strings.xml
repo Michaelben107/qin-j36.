@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">השומר</string>
+    <string name="pin_hint">קוד PIN</string>
+    <string name="unlock_minutes">פתיחה ל-%1$d דקות</string>
+    <string name="enable_usb_debugging">הפעלת ניפוי באגים ב-USB</string>
+    <string name="open_dev_options">פתחו הגדרות > אפשרויות למפתחים</string>
+    <string name="lock_now">לנעול עכשיו</string>
+    <string name="phone_locked">הטלפון ננעל</string>
+    <string name="too_many_tries_wait">יותר מדי ניסיונות. נסו שוב בעוד %1$d שניות</string>
+    <string name="unlocked">הנעילה בוטלה</string>
+    <string name="blocked_5_min">יותר מדי ניסיונות: חסום ל-5 דקות</string>
+    <string name="wrong_pin">קוד שגוי</string>
+    <string name="not_installed">עדיין לא הותקן.\nהשתמשו בתוכנת המחשב „התקנת השומר”.</string>
+    <string name="setup_mode">מצב התקנה: הטלפון עדיין לא נעול.\nסיימו את ההגדרה בתוכנת המחשב.</string>
+    <string name="maintenance_left">פתוח עוד %1$d:%2$02d\n\n1. הפעילו ניפוי באגים ב-USB\n2. חברו את הטלפון למחשב</string>
+    <string name="protected_">הטלפון מוגן ✓</string>
+    <string name="call_keys_label">מקשים בזמן שיחה</string>
+    <string name="call_keys_description">מקשים בזמן שיחה: המקשים 0 עד 9, * ו-# עובדים במסך השיחה (תפריטים קוליים, קודים).</string>
+</resources>

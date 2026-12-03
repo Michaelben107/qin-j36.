@@ -114,12 +114,12 @@ def type_pin_on_phone(pin: str):
     sh("am", "start", "-W", "-f", "0x10008000", "-n", f"{PKG}/.MainActivity")
     time.sleep(1.5)
     nodes = ui_nodes()
-    field = next(n for n in nodes if n.get("class") == "android.widget.EditText")
+    field = next(n for n in nodes if n.get("resource-id") == f"{PKG}:id/pin")
     tap(field)
     time.sleep(0.5)
     sh("input", "text", pin)
     time.sleep(0.5)
-    button = next(n for n in ui_nodes() if n.get("text", "").startswith("Déverrouiller"))
+    button = next(n for n in ui_nodes() if n.get("resource-id") == f"{PKG}:id/unlock")
     tap(button)
     time.sleep(1.5)
     sh("input", "keyevent", "3")
@@ -391,3 +391,13 @@ def test_17_diagnostic_report_on_real_android():
     assert dialer in text
     assert "[ro.build.version.sdk]" in text
     assert "== Clavier et touches ==" in text
+
+
+def test_18_phone_screen_follows_phone_language():
+    """L'écran du Gardien sur le téléphone suit la langue du téléphone (anglais par défaut sur l'émulateur)."""
+    wake()
+    sh("am", "start", "-W", "-f", "0x10008000", "-n", f"{PKG}/.MainActivity")
+    time.sleep(1.5)
+    text = screen_text()
+    sh("input", "keyevent", "3")
+    assert "Guardian" in text and "Phone protected" in text, text

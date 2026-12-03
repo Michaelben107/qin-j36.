@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
         v.setPadding(pad, pad * 2, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("Gardien");
+        title.setText(R.string.app_name);
         title.setTextSize(28);
         title.setGravity(Gravity.CENTER);
         v.addView(title);
@@ -53,28 +53,32 @@ public class MainActivity extends Activity {
         v.addView(status);
 
         pin = new EditText(this);
-        pin.setHint("Code PIN");
+        pin.setHint(R.string.pin_hint);
+        pin.setId(R.id.pin);
         pin.setGravity(Gravity.CENTER);
         pin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         v.addView(pin, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        unlock = button(v, "Déverrouiller " + Policy.maintenanceMillis(this) / 60_000L + " minutes");
+        unlock = button(v, getString(R.string.unlock_minutes, (int) (Policy.maintenanceMillis(this) / 60_000L)));
+        unlock.setId(R.id.unlock);
         unlock.setOnClickListener(x -> tryUnlock());
 
-        devOptions = button(v, "Activer le débogage USB");
+        devOptions = button(v, getString(R.string.enable_usb_debugging));
+        devOptions.setId(R.id.usb_debugging);
         devOptions.setOnClickListener(x -> {
             try {
                 startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
             } catch (RuntimeException e) {
-                toast("Ouvrez Paramètres > Options pour les développeurs");
+                toast(getString(R.string.open_dev_options));
             }
         });
 
-        lockNow = button(v, "Verrouiller maintenant");
+        lockNow = button(v, getString(R.string.lock_now));
+        lockNow.setId(R.id.lock_now);
         lockNow.setOnClickListener(x -> {
             Policy.lock(this);
-            toast("Téléphone verrouillé");
+            toast(getString(R.string.phone_locked));
             refresh();
         });
 
@@ -98,17 +102,17 @@ public class MainActivity extends Activity {
         long now = System.currentTimeMillis();
         long blockedUntil = p.getLong("pin_block_until", 0);
         if (now < blockedUntil) {
-            toast("Trop d'essais. Réessayez dans " + ((blockedUntil - now) / 1000 + 1) + " s");
+            toast(getString(R.string.too_many_tries_wait, (int) ((blockedUntil - now) / 1000 + 1)));
             return;
         }
         if (Policy.checkPin(this, pin.getText().toString())) {
             p.edit().putInt("pin_fail", 0).apply();
             Policy.startMaintenance(this);
-            toast("Déverrouillé");
+            toast(getString(R.string.unlocked));
         } else {
             long[] st = Pin.registerFailure(p.getInt("pin_fail", 0), now);
             p.edit().putInt("pin_fail", (int) st[0]).putLong("pin_block_until", st[1]).commit();
-            toast(st[1] > 0 ? "Trop d'essais : bloqué 5 minutes" : "Code incorrect");
+            toast(getString(st[1] > 0 ? R.string.blocked_5_min : R.string.wrong_pin));
         }
         pin.setText("");
         refresh();
@@ -122,16 +126,14 @@ public class MainActivity extends Activity {
 
         String text;
         if (!owner) {
-            text = "Pas encore installé.\nUtilisez l'appli PC « Première installation ».";
+            text = getString(R.string.not_installed);
         } else if (!locked) {
-            text = "Mode installation : le téléphone n'est pas encore verrouillé.\n"
-                    + "Terminez la configuration avec l'appli PC.";
+            text = getString(R.string.setup_mode);
         } else if (maint) {
             long left = Policy.maintenanceLeft(this) / 1000;
-            text = String.format("Déverrouillé encore %d:%02d\n\n"
-                    + "1. Activez le débogage USB\n2. Branchez le téléphone au PC", left / 60, left % 60);
+            text = getString(R.string.maintenance_left, (int) (left / 60), (int) (left % 60));
         } else {
-            text = "Téléphone protégé ✓";
+            text = getString(R.string.protected_);
         }
         status.setText(text);
 

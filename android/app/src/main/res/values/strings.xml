@@ -1,5 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Gardien</string>
-    <string name="call_keys_description">Touches du clavier pendant les appels : les touches 0 à 9, * et # fonctionnent sur l\'écran d\'appel (serveurs vocaux, codes).</string>
+    <string name="app_name">Guardian</string>
+    <string name="pin_hint">PIN</string>
+    <string name="unlock_minutes">Unlock for %1$d minutes</string>
+    <string name="enable_usb_debugging">Turn on USB debugging</string>
+    <string name="open_dev_options">Open Settings > Developer options</string>
+    <string name="lock_now">Lock now</string>
+    <string name="phone_locked">Phone locked</string>
+    <string name="too_many_tries_wait">Too many tries. Try again in %1$d s</string>
+    <string name="unlocked">Unlocked</string>
+    <string name="blocked_5_min">Too many tries: blocked for 5 minutes</string>
+    <string name="wrong_pin">Wrong PIN</string>
+    <string name="not_installed">Not set up yet.\nUse the PC app “Install the Guardian”.</string>
+    <string name="setup_mode">Setup mode: the phone isn\'t locked yet.\nFinish the setup with the PC app.</string>
+    <string name="maintenance_left">Unlocked for %1$d:%2$02d more\n\n1. Turn on USB debugging\n2. Connect the phone to the PC</string>
+    <string name="protected_">Phone protected ✓</string>
+    <string name="call_keys_label">Keys during calls</string>
+    <string name="call_keys_description">Keypad during calls: keys 0 to 9, * and # work on the call screen (voice menus, codes).</string>
 </resources>

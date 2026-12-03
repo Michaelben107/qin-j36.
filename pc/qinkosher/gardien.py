@@ -12,6 +12,7 @@ import zipfile
 from dataclasses import dataclass, field
 from typing import Callable, Iterable, Optional, Sequence
 
+from .i18n import tr
 from .adb import Adb
 
 PKG = "com.qin.gardien"
@@ -146,29 +147,29 @@ _INSTALL_ERRORS = [
 def explain_install_error(out: str) -> str:
     for key, msg in _INSTALL_ERRORS:
         if key.lower() in out.lower():
-            return msg
+            return tr(msg)
     lines = [l.strip() for l in out.strip().splitlines() if l.strip()]
     if not lines:
-        return "Échec : erreur inconnue"
+        return tr("Échec : {d}", d=tr("erreur inconnue"))
     # la ligne utile : « Failure [...] » ou l'exception, jamais une ligne de pile « at ... »
     useful = next((l for l in lines if "Failure [" in l), None) \
         or next((l for l in lines if "Exception" in l), None) \
         or next((l for l in reversed(lines) if not l.startswith("at ")), lines[-1])
-    return f"Échec : {useful[:200]}"
+    return tr("Échec : {d}", d=useful[:200])
 
 
 def explain_owner_error(out: str) -> str:
     low = out.lower()
     if "account" in low:
-        return ("Des comptes (Google ou autre) existent sur le téléphone. "
-                "Supprimez-les dans Paramètres > Comptes, ou réinitialisez le téléphone.")
+        return (tr("Des comptes (Google ou autre) existent sur le téléphone. "
+                "Supprimez-les dans Paramètres > Comptes, ou réinitialisez le téléphone."))
     if "already" in low and "user" in low:
-        return "Plusieurs utilisateurs existent sur le téléphone : réinitialisez-le."
+        return tr("Plusieurs utilisateurs existent sur le téléphone : réinitialisez-le.")
     if "already" in low and "owner" in low:
-        return "Un autre propriétaire est déjà installé sur ce téléphone : réinitialisez-le."
+        return tr("Un autre propriétaire est déjà installé sur ce téléphone : réinitialisez-le.")
     if "unknown admin" in low or "not found" in low:
-        return "Le Gardien n'est pas correctement installé. Réessayez."
-    return f"Impossible de rendre le Gardien propriétaire : {out.strip() or 'pas de réponse'}"
+        return tr("Le Gardien n'est pas correctement installé. Réessayez.")
+    return tr("Impossible de rendre le Gardien propriétaire : {d}", d=out.strip() or tr("pas de réponse"))
 
 
 def validate_packages(pkgs: Iterable[str]) -> list[str]:
@@ -178,7 +179,7 @@ def validate_packages(pkgs: Iterable[str]) -> list[str]:
         if not p:
             continue
         if not PKG_RE.fullmatch(p):
-            raise GardienError(f"Nom d'appli invalide : {p}")
+            raise GardienError(tr("Nom d'appli invalide : {p}", p=p))
         if p not in out:
             out.append(p)
     return out
@@ -198,10 +199,10 @@ class Gardien:
             extras["arg"] = arg
         res = self.adb.broadcast(RECEIVER, ACTION, extras)
         if res.code is None:
-            raise NoResponse("Le téléphone ne répond pas. Vérifiez le câble et le débogage USB.")
+            raise NoResponse(tr("Le téléphone ne répond pas. Vérifiez le câble et le débogage USB."))
         if res.code != 1:
             if not res.data:
-                raise NoResponse("Le Gardien n'est pas installé sur ce téléphone.")
+                raise NoResponse(tr("Le Gardien n'est pas installé sur ce téléphone."))
             raise Refused(_humanize(res.data))
         return res.data
 
@@ -214,7 +215,7 @@ class Gardien:
         try:
             return Status.from_dict(json.loads(base64.b64decode(data).decode("utf-8")))
         except (ValueError, json.JSONDecodeError) as e:
-            raise GardienError(f"Réponse illisible du Gardien : {e}") from e
+            raise GardienError(tr("Réponse illisible du Gardien : {e}", e=e)) from e
 
     def allow(self, pkgs: Iterable[str]) -> None:
         pkgs = validate_packages(pkgs)
@@ -231,7 +232,7 @@ class Gardien:
 
     def set_pin(self, pin: str) -> None:
         if not PIN_RE.fullmatch(pin or ""):
-            raise GardienError("Le PIN doit contenir de 4 à 12 chiffres.")
+            raise GardienError(tr("Le PIN doit contenir de 4 à 12 chiffres."))
         self.send("SET_PIN", pin)
 
     def init_defaults(self) -> None:
@@ -248,7 +249,7 @@ class Gardien:
 
     def install_gardien(self, apk: str) -> None:
         if not apk or not os.path.isfile(apk):
-            raise GardienError("gardien.apk introuvable à côté de QinKosher.exe.")
+            raise GardienError(tr("gardien.apk est introuvable à côté de QinKosher.exe."))
         r = self.adb.install(apk)
         if "Success" not in r.out:
             raise GardienError(explain_install_error(r.out))
@@ -274,24 +275,24 @@ class Gardien:
 
     def first_install(self, apk: str, pin: str, progress: Progress = _noop) -> Status:
         if not PIN_RE.fullmatch(pin or ""):
-            raise GardienError("Le PIN doit contenir de 4 à 12 chiffres.")
-        progress(10, "Installation du Gardien…")
+            raise GardienError(tr("Le PIN doit contenir de 4 à 12 chiffres."))
+        progress(10, tr("Installation du Gardien…"))
         self.install_gardien(apk)
-        progress(40, "Le Gardien devient propriétaire du téléphone…")
+        progress(40, tr("Le Gardien devient propriétaire du téléphone…"))
         st = self.status()
         if not (st and st.owner):
             self.make_owner()
-        progress(60, "Enregistrement du code PIN…")
+        progress(60, tr("Enregistrement du code PIN…"))
         self.set_pin(pin)
-        progress(75, "Application de la liste par défaut…")
+        progress(75, tr("Application de la liste par défaut…"))
         self.init_defaults()
-        progress(85, "Activation des touches pendant les appels…")
+        progress(85, tr("Activation des touches pendant les appels…"))
         self.enable_call_keys()
-        progress(90, "Vérification…")
+        progress(90, tr("Vérification…"))
         st = self.status()
         if not (st and st.owner and st.pin):
-            raise GardienError("La vérification a échoué : le Gardien n'est pas actif.")
-        progress(100, "Terminé ✓")
+            raise GardienError(tr("La vérification a échoué : le Gardien n'est pas actif."))
+        progress(100, tr("Terminé ✓"))
         return st
 
     def install_apks(self, paths: Sequence[str], progress: Progress = _noop) -> InstallReport:
@@ -300,7 +301,7 @@ class Gardien:
         n = max(len(paths), 1)
         for i, path in enumerate(paths):
             name = os.path.basename(path)
-            progress(int(100 * i / n), f"Installation de {name}…")
+            progress(int(100 * i / n), tr("Installation de {name}…", name=name))
             try:
                 r = self._install_one(path)
             except GardienError as e:
@@ -313,14 +314,14 @@ class Gardien:
         after = self.adb.packages()
         report.new_packages = sorted(after - before)
         if report.new_packages:
-            progress(95, "Autorisation des nouvelles applis…")
+            progress(95, tr("Autorisation des nouvelles applis…"))
             self.allow(report.new_packages)
-        progress(100, "Terminé")
+        progress(100, tr("Terminé"))
         return report
 
     def _install_one(self, path: str):
         if not os.path.isfile(path):
-            raise GardienError("Fichier introuvable.")
+            raise GardienError(tr("Fichier introuvable."))
         if not path.lower().endswith(BUNDLE_EXT):
             return self.adb.install(path)
         tmp = tempfile.mkdtemp(prefix="qinkosher-")
@@ -329,11 +330,11 @@ class Gardien:
                 with zipfile.ZipFile(path) as z:
                     names = [n for n in z.namelist() if n.lower().endswith(".apk") and "/" not in n.strip("/")]
                     if not names:
-                        raise GardienError("Aucune appli trouvée dans ce fichier.")
+                        raise GardienError(tr("Aucune appli trouvée dans ce fichier."))
                     for n in names:
                         z.extract(n, tmp)
             except zipfile.BadZipFile as e:
-                raise GardienError("Fichier groupé illisible (peut-être chiffré).") from e
+                raise GardienError(tr("Fichier groupé illisible (peut-être chiffré).")) from e
             return self.adb.install_multiple([os.path.join(tmp, n) for n in names])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
@@ -342,11 +343,11 @@ class Gardien:
 def _humanize(data: str) -> str:
     low = data.lower()
     if "verrouille" in low:
-        return "Le téléphone est verrouillé : entrez le PIN dans l'appli Gardien, puis réessayez."
+        return tr("Le téléphone est verrouillé : entrez le PIN dans l'appli Gardien, puis réessayez.")
     if "proprietaire" in low:
-        return "Le Gardien n'est pas encore propriétaire du téléphone : lancez la première installation."
+        return tr("Le Gardien n'est pas encore propriétaire du téléphone : lancez la première installation.")
     if "pin invalide" in low:
-        return "Le PIN doit contenir de 4 à 12 chiffres."
+        return tr("Le PIN doit contenir de 4 à 12 chiffres.")
     if "definissez" in low:
-        return "Définissez d'abord un code PIN."
+        return tr("Définissez d'abord un code PIN.")
     return data

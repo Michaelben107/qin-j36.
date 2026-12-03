@@ -16,6 +16,17 @@ def _wait(ms: int) -> None:
 
 
 def capture_all(app, folder: str) -> list[str]:
+    from . import i18n
+    from .ui import theme as T
+    out = []
+    for code in ("fr", "he", "en"):
+        T.apply_language(code)
+        out += _capture(app, os.path.join(folder, code) if code != "fr" else folder, only_main=code != "fr")
+    T.apply_language("fr")
+    return out
+
+
+def _capture(app, folder: str, only_main: bool = False) -> list[str]:
     from .ui.main_window import MainWindow
     from .ui.widgets import PinDialog
     os.makedirs(folder, exist_ok=True)
@@ -35,6 +46,8 @@ def capture_all(app, folder: str) -> list[str]:
         ("open", "profiles", "6-profils"),
         ("none", "apps", "8-protege"),
     ]
+    if only_main:
+        scenarios = [s for s in scenarios if s[2] in ("1-applications", "4-installation", "5-securite", "8-protege")]
     for phase, page, name in scenarios:
         if phase == "fresh":
             from .adb import Adb
@@ -52,7 +65,8 @@ def capture_all(app, folder: str) -> list[str]:
             w.update_all()
             _wait(700)
         if name == "1-applications":
-            w.toast("WhatsApp est visible sur le téléphone.", "ok", 60000)
+            from .i18n import tr
+            w.toast(tr("{name} est visible sur le téléphone.", name="WhatsApp"), "ok", 60000)
         _wait(350)
         shot(w, name)
         if name == "1-applications":

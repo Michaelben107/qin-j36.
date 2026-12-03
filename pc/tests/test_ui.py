@@ -395,3 +395,29 @@ def test_diagnostic_needs_phone(qtbot, make_window):
     w = make_window(FakePhone(state="none"))
     settle(qtbot, w, lambda: w.seal.state() == "none")
     assert not w.btn_diag.isEnabled()
+
+
+# ------------------------------------------------------------------ langues
+
+@pytest.mark.parametrize("code,title,rtl", [("he", "אפליקציות", True), ("en", "Apps", False)])
+def test_switch_language(qtbot, ready, code, title, rtl):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+    from qinkosher import i18n
+    from qinkosher.ui import theme as T
+    w, phone = ready
+    try:
+        new = w.switch_language(code)
+        qtbot.addWidget(new)
+        settle(qtbot, new, lambda: len(new.rows) > 5)
+        assert new.nav_buttons["apps"].text() == title
+        assert (QApplication.layoutDirection() == Qt.RightToLeft) == rtl
+        assert new.lang_buttons[code].isChecked()
+        assert i18n._settings().value("lang") == code
+        new.rows["com.duoqin.music"].toggle._user_toggle()
+        settle(qtbot, new, lambda: "com.duoqin.music" not in phone.hidden)
+        if code == "he":
+            assert any("גלויה" in t for t in new.toasts.texts())
+        new.runner.wait(3000)
+    finally:
+        T.apply_language("fr")

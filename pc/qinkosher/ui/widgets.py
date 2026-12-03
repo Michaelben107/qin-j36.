@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QButtonGroup, QDialog, QFrame, QGraphicsOpacityEf
                                QLineEdit, QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 from PySide6.QtCore import QRegularExpression
 
+from ..i18n import tr
 from . import icons, theme as T
 from ..gardien import AppInfo
 
@@ -61,7 +62,7 @@ class Seal(QWidget):
         self.update()
 
     def caption(self) -> str:
-        return self.STATES[self._state][1]
+        return tr(self.STATES[self._state][1])
 
     def paintEvent(self, _):
         p = QPainter(self)
@@ -219,6 +220,8 @@ class Toggle(QWidget):
             p.drawRoundedRect(r.adjusted(-0.5, -0.5, 0.5, 0.5), r.height() / 2, r.height() / 2)
             p.setPen(Qt.NoPen)
         d = r.height() - 6
+        if self.layoutDirection() == Qt.RightToLeft:
+            t = 1.0 - t  # en hébreu, « activé » est à gauche
         x = r.left() + 3 + t * (r.width() - d - 6)
         p.setBrush(QColor(0, 0, 0, 30))
         p.drawEllipse(QRectF(x, r.top() + 3.6, d, d))
@@ -259,7 +262,7 @@ class Badge(QLabel):
     }
 
     def __init__(self, text: str, parent=None):
-        super().__init__(text, parent)
+        super().__init__(tr(text), parent)
         bg, fg = self.STYLES.get(text, ("#EEF0F5", T.MUTED))
         self.setStyleSheet(f"background:{bg}; color:{fg}; border-radius:10px; padding:0 10px; "
                            f"font-size:11px; font-weight:500;")
@@ -306,14 +309,14 @@ class AppRow(QFrame):
         if app.protected:
             lock = QLabel()
             lock.setPixmap(icons.pixmap("lock", T.FAINT, 16))
-            hint = QLabel("Toujours visible")
+            hint = QLabel(tr("Toujours visible"))
             hint.setStyleSheet(f"color:{T.FAINT}; font-size:12px;")
             lay.addWidget(hint)
             lay.addWidget(lock)
             self.toggle = None
         else:
             self.toggle = Toggle(app.allowed)
-            self.toggle.setToolTip("Visible sur le téléphone" if app.allowed else "Caché sur le téléphone")
+            self.toggle.setToolTip(tr("Visible sur le téléphone") if app.allowed else tr("Caché sur le téléphone"))
             self.toggle.toggledByUser.connect(lambda on: self.changed.emit(self.app.pkg, on))
             lay.addWidget(self.toggle)
         self._apply_dim()
@@ -339,7 +342,7 @@ class AppRow(QFrame):
         self.app.allowed = on
         if self.toggle:
             self.toggle.setChecked(on, animate)
-            self.toggle.setToolTip("Visible sur le téléphone" if on else "Caché sur le téléphone")
+            self.toggle.setToolTip(tr("Visible sur le téléphone") if on else tr("Caché sur le téléphone"))
         self._apply_dim()
 
     def set_editable(self, on: bool) -> None:
@@ -501,7 +504,8 @@ class _Dialog(QDialog):
             b.setWordWrap(True)
             self.lay.addWidget(b)
 
-    def add_buttons(self, ok_text: str, cancel_text: str = "Annuler") -> QPushButton:
+    def add_buttons(self, ok_text: str, cancel_text: str = "") -> QPushButton:
+        cancel_text = cancel_text or tr("Annuler")
         row = QHBoxLayout()
         row.addStretch()
         cancel = QPushButton(cancel_text)
@@ -525,13 +529,14 @@ class ConfirmDialog(_Dialog):
 class PinDialog(_Dialog):
     """Saisie du PIN en deux fois, avec vérification immédiate."""
 
-    def __init__(self, parent, title: str = "Choisir le code PIN"):
-        super().__init__(parent, title, "De 4 à 12 chiffres. Ce code ouvre 10 minutes de modifications "
-                                        "depuis l'appli Gardien du téléphone. Notez-le.")
+    def __init__(self, parent, title: str = ""):
+        title = title or tr("Choisir le code PIN")
+        super().__init__(parent, title, tr("De 4 à 12 chiffres. Ce code ouvre 10 minutes de modifications "
+                                        "depuis l'appli Gardien du téléphone. Notez-le."))
         rx = QRegularExpressionValidator(QRegularExpression("[0-9]{0,12}"), self)
         self.first = QLineEdit()
         self.second = QLineEdit()
-        for w, ph in ((self.first, "Code PIN"), (self.second, "Retapez le code")):
+        for w, ph in ((self.first, tr("Code PIN")), (self.second, tr("Retapez le code"))):
             w.setObjectName("Pin")
             w.setEchoMode(QLineEdit.Password)
             w.setValidator(rx)
@@ -541,7 +546,7 @@ class PinDialog(_Dialog):
         self.error = QLabel(" ")
         self.error.setObjectName("Error")
         self.lay.addWidget(self.error)
-        self.ok = self.add_buttons("Enregistrer le PIN")
+        self.ok = self.add_buttons(tr("Enregistrer le PIN"))
         self.ok.clicked.connect(self.accept)
         self._check()
 
@@ -549,9 +554,9 @@ class PinDialog(_Dialog):
         a, b = self.first.text(), self.second.text()
         msg = ""
         if a and len(a) < 4:
-            msg = "Au moins 4 chiffres."
+            msg = tr("Au moins 4 chiffres.")
         elif b and a != b:
-            msg = "Les deux codes sont différents."
+            msg = tr("Les deux codes sont différents.")
         self.error.setText(msg or " ")
         self.ok.setEnabled(len(a) >= 4 and a == b)
 
