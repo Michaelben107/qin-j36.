@@ -111,85 +111,121 @@ public class CallKeysService extends AccessibilityService {
         return tm == null ? null : tm.getDefaultDialerPackage();
     }
 
+    /** Identifiants des touches du pavé dans les applis Téléphone courantes (AOSP, MTK, Google). */
+    private static final String[] KEY_IDS = {
+            "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+    };
+    private static final String[] TOGGLE_IDS = {
+            "incall_dialpad_button", "dialpad_button", "dialpadButton", "dialpad", "toggle_dialpad", "keypad",
+    };
+
     /** Clique sur la touche « digit » du pavé de l'écran d'appel. */
     private boolean press(String digit) {
-        AccessibilityNodeInfo root = callRoot();
-        if (root == null) return false;
-        AccessibilityNodeInfo key = findKey(root, digit);
-        return key != null && click(key);
-    }
-
-    private boolean openDialpad() {
-        AccessibilityNodeInfo root = callRoot();
-        if (root == null) return false;
-        AccessibilityNodeInfo toggle = findDialpadToggle(root);
-        if (toggle == null) return false;
-        if ((toggle.isCheckable() && toggle.isChecked()) || toggle.isSelected()) {
-            return true;  // déjà ouvert : surtout ne pas le refermer
-        }
-        return click(toggle);
-    }
-
-    /** La fenêtre de l'écran d'appel (la plus grande fenêtre de l'appli Téléphone). */
-    private AccessibilityNodeInfo callRoot() {
-        String dialer = dialerPackage();
-        AccessibilityNodeInfo best = null;
-        int bestArea = -1;
-        List<AccessibilityWindowInfo> windows = getWindows();
-        if (windows != null) {
-            for (AccessibilityWindowInfo w : windows) {
-                AccessibilityNodeInfo r = w.getRoot();
-                if (r == null || r.getPackageName() == null) continue;
-                String pkg = r.getPackageName().toString();
-                if ((dialer != null && dialer.equals(pkg)) || pkg.contains("incallui") || pkg.contains("dialer")) {
-                    r.refresh();
-                    android.graphics.Rect b = new android.graphics.Rect();
-                    w.getBoundsInScreen(b);
-                    int area = b.width() * b.height();
-                    if (area > bestArea) {
-                        best = r;
-                        bestArea = area;
-                    }
+        for (AccessibilityNodeInfo root : callRoots()) {
+            String pkg = root.getPackageName() == null ? "" : root.getPackageName().toString();
+            // 1) par identifiant de bouton (le plus sûr)
+            String id = idFor(digit);
+            if (id != null) {
+                for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByViewId(pkg + ":id/" + id)) {
+                    if (n.isVisibleToUser() && click(n)) return true;
+                }
+            }
+            // 2) par texte exact « 1 », « * », « # »
+            for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText(digit)) {
+                CharSequence t = n.getText();
+                if (t != null && digit.contentEquals(t.toString().trim()) && n.isVisibleToUser() && click(n)) {
+                    return true;
                 }
             }
         }
-        if (best != null) return best;
-        AccessibilityNodeInfo r = getRootInActiveWindow();
-        if (r != null) r.refresh();
-        return r;
+        return false;
     }
 
-    private static AccessibilityNodeInfo findKey(AccessibilityNodeInfo n, String digit) {
-        if (n == null || !n.isVisibleToUser()) return null;
-        CharSequence t = n.getText();
-        CharSequence d = n.getContentDescription();
-        if ((t != null && digit.contentEquals(t.toString().trim()))
-                || (d != null && d.toString().trim().startsWith(digit) && d.length() <= 12 && isKeyId(n))) {
-            return n;
-        }
-        for (int i = 0; i < n.getChildCount(); i++) {
-            AccessibilityNodeInfo r = findKey(n.getChild(i), digit);
-            if (r != null) return r;
-        }
-        return null;
+    private static String idFor(String digit) {
+        if ("*".equals(digit)) return "star";
+        if ("#".equals(digit)) return "pound";
+        return KEY_IDS[digit.charAt(0) - '0'];
     }
 
-    private static boolean isKeyId(AccessibilityNodeInfo n) {
-        String id = n.getViewIdResourceName();
-        return id != null && (id.contains("one") || id.contains("two") || id.contains("three") || id.contains("four")
-                || id.contains("five") || id.contains("six") || id.contains("seven") || id.contains("eight")
-                || id.contains("nine") || id.contains("zero") || id.contains("star") || id.contains("pound")
-                || id.contains("key"));
+    private boolean openDialpad() {
+        for (AccessibilityNodeInfo root : callRoots()) {
+            String pkg = root.getPackageName() == null ? "" : root.getPackageName().toString();
+            AccessibilityNodeInfo toggle = null;
+            for (String id : TOGGLE_IDS) {
+                for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByViewId(pkg + ":id/" + id)) {
+                    if (n.isVisibleToUser()) {
+                        toggle = n;
+                        break;
+                    }
+                }
+                if (toggle != null) break;
+            }
+            if (toggle == null) {
+                for (String w : DIALPAD_WORDS) {
+                    for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText(w)) {
+                        if (n.isVisibleToUser()) {
+                            toggle = n;
+                            break;
+                        }
+                    }
+                    if (toggle != null) break;
+                }
+            }
+            if (toggle == null) toggle = findDialpadToggle(root);
+            if (toggle == null) continue;
+            if ((toggle.isCheckable() && toggle.isChecked()) || toggle.isSelected()) {
+                return true;  // déjà ouvert : surtout ne pas le refermer
+            }
+            if (click(toggle)) return true;
+        }
+        return false;
+    }
+
+    /** Les fenêtres de l'appli Téléphone uniquement (la plus grande en premier) : on ne clique jamais ailleurs. */
+    private List<AccessibilityNodeInfo> callRoots() {
+        String dialer = dialerPackage();
+        List<AccessibilityNodeInfo> phone = new java.util.ArrayList<>();
+        List<AccessibilityWindowInfo> windows = getWindows();
+        if (windows != null) {
+            List<AccessibilityWindowInfo> sorted = new java.util.ArrayList<>(windows);
+            sorted.sort((a, b) -> Integer.compare(area(b), area(a)));
+            for (AccessibilityWindowInfo w : sorted) {
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r == null || r.getPackageName() == null) continue;
+                String pkg = r.getPackageName().toString();
+                if ((dialer != null && dialer.equals(pkg)) || pkg.contains("incallui") || pkg.contains("dialer")
+                        || pkg.contains("telecom")) {
+                    phone.add(r);
+                }
+            }
+        }
+        if (phone.isEmpty()) {
+            AccessibilityNodeInfo active = getRootInActiveWindow();
+            if (active != null && active.getPackageName() != null
+                    && (active.getPackageName().toString().contains("dialer")
+                    || active.getPackageName().toString().contains("incallui"))) {
+                phone.add(active);
+            }
+        }
+        return phone;
+    }
+
+    private static int area(AccessibilityWindowInfo w) {
+        android.graphics.Rect b = new android.graphics.Rect();
+        w.getBoundsInScreen(b);
+        return b.width() * b.height();
     }
 
     private static AccessibilityNodeInfo findDialpadToggle(AccessibilityNodeInfo n) {
-        if (n == null || !n.isVisibleToUser()) return null;
+        if (n == null) return null;
         String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName().toLowerCase(Locale.ROOT);
         String desc = n.getContentDescription() == null ? "" : n.getContentDescription().toString().toLowerCase(Locale.ROOT);
         String text = n.getText() == null ? "" : n.getText().toString().toLowerCase(Locale.ROOT);
-        if (id.contains("dialpad") && !id.contains("key") && !id.contains("digits")) return n;
-        for (String w : DIALPAD_WORDS) {
-            if (desc.contains(w) || text.contains(w)) return n;
+        if (n.isVisibleToUser()) {
+            if (id.contains("dialpad") && !id.contains("key") && !id.contains("digits")) return n;
+            for (String w : DIALPAD_WORDS) {
+                if (desc.contains(w) || text.contains(w)) return n;
+            }
         }
         for (int i = 0; i < n.getChildCount(); i++) {
             AccessibilityNodeInfo r = findDialpadToggle(n.getChild(i));
