@@ -123,8 +123,10 @@ class InstallReport:
 
 # ------------------------------------------------------------- messages
 
+_LOCKED_MSG = "Installation bloquée : le téléphone est verrouillé. Entrez le PIN dans l'appli Gardien."
 _INSTALL_ERRORS = [
-    ("USER_RESTRICTED", "Installation bloquée : le téléphone est verrouillé. Entrez le PIN dans l'appli Gardien."),
+    ("USER_RESTRICTED", _LOCKED_MSG),
+    ("User restriction prevents installing", _LOCKED_MSG),
     ("VERSION_DOWNGRADE", "Une version plus récente de cette appli est déjà installée."),
     ("UPDATE_INCOMPATIBLE", "Signature différente de la version installée : il faut d'abord la désinstaller."),
     ("NO_MATCHING_ABIS", "Cette appli n'est pas faite pour le processeur de ce téléphone."),
@@ -144,8 +146,14 @@ def explain_install_error(out: str) -> str:
     for key, msg in _INSTALL_ERRORS:
         if key.lower() in out.lower():
             return msg
-    last = out.strip().splitlines()[-1] if out.strip() else "erreur inconnue"
-    return f"Échec : {last}"
+    lines = [l.strip() for l in out.strip().splitlines() if l.strip()]
+    if not lines:
+        return "Échec : erreur inconnue"
+    # la ligne utile : « Failure [...] » ou l'exception, jamais une ligne de pile « at ... »
+    useful = next((l for l in lines if "Failure [" in l), None) \
+        or next((l for l in lines if "Exception" in l), None) \
+        or next((l for l in reversed(lines) if not l.startswith("at ")), lines[-1])
+    return f"Échec : {useful[:200]}"
 
 
 def explain_owner_error(out: str) -> str:

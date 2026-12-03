@@ -399,6 +399,12 @@ class MainWindow(QMainWindow):
             row.addWidget(label(text, wrap=True), 1)
             bv.addLayout(row)
         v.addWidget(blocked)
+        v.addSpacing(14)
+        self.btn_diag = self._secondary("Créer le rapport…", self.save_diagnostic)
+        v.addWidget(self._section(
+            "Rapport de diagnostic",
+            "Enregistre dans un fichier les informations techniques du téléphone branché (appli Téléphone, "
+            "clavier, capteurs, applis). Utile pour comprendre un problème.", self.btn_diag))
         v.addStretch()
         return page
 
@@ -565,6 +571,7 @@ class MainWindow(QMainWindow):
         self.btn_pin.setEnabled(ed)
         self.btn_lock.setEnabled(ed and bool(self.status and self.status.pin))
         self.btn_save.setEnabled(bool(self.status and self.status.owner and self.rows))
+        self.btn_diag.setEnabled(self.device == "device")
         self.btn_load.setEnabled(ed)
         self.btn_reset.setEnabled(ed)
 
@@ -905,6 +912,31 @@ class MainWindow(QMainWindow):
             self.toast("Téléphone verrouillé.", "ok")
 
         self.runner.submit(self.gardien.lock, done, self.on_error)
+
+    # -- diagnostic
+
+    def pick_report(self) -> str:
+        path, _ = QFileDialog.getSaveFileName(self, "Enregistrer le rapport", "diagnostic-qin-j36.txt",
+                                              "Texte (*.txt)")
+        return path
+
+    def save_diagnostic(self) -> None:
+        if self.device != "device":
+            self.toast("Branchez d'abord le téléphone.", "warn")
+            return
+        path = self.pick_report()
+        if not path:
+            return
+
+        def work(prog):
+            from ..diagnostic import collect
+            text = collect(self.adb, prog)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            return path
+
+        self.runner.submit(work, lambda p: self.toast(f"Rapport enregistré : {os.path.basename(p)}", "ok"),
+                           self.on_error, progress=lambda p, m: None)
 
     # -- profils
 

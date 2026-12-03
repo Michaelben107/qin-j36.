@@ -235,6 +235,11 @@ def test_status_roundtrip_unicode(installed, gardien):
     ("Failure [INSTALL_FAILED_DEPRECATED_SDK_VERSION]", "trop ancienne"),
     ("error: device offline", "déconnecté"),
     ("Something odd\nFailure [WEIRD]", "Failure [WEIRD]"),
+    ("Performing Streamed Install\nadb: failed to install x.apk: \nException occurred while executing 'install':\n"
+     "java.lang.SecurityException: User restriction prevents installing\n\tat com.android.server.pm.X(X.java:609)",
+     "verrouillé"),
+    ("adb: failed\njava.lang.IllegalStateException: boom\n\tat a.b(C.java:1)\n\tat d.e(F.java:2)",
+     "IllegalStateException: boom"),
     ("", "inconnue"),
 ])
 def test_explain_install_error(out, needle):

@@ -226,7 +226,9 @@ def test_11_lock():
     for r in ("no_install_apps", "no_factory_reset", "no_safe_boot", "no_add_user", "no_uninstall_apps"):
         assert r in pol, f"restriction absente : {r}"
     out = adb.install(TESTAPP_APK).out
-    assert "Success" not in out and "RESTRICTED" in out.upper()
+    assert "Success" not in out
+    from qinkosher.gardien import explain_install_error
+    assert "verrouillé" in explain_install_error(out), out
     with pytest.raises(Refused):
         g.allow([browsers(st)[0].pkg])
     with pytest.raises(Refused):
@@ -283,3 +285,13 @@ def test_16_five_wrong_pins_block_the_keypad():
     type_pin_on_phone("1234")  # bloqué : même le bon code est refusé pendant 5 minutes
     st = status()
     assert st.phase == "locked"
+
+
+def test_17_diagnostic_report_on_real_android():
+    from qinkosher.diagnostic import collect
+    text = collect(adb)
+    assert "owner=True" in text
+    dialer = sh("telecom", "get-default-dialer").strip().splitlines()[-1].strip()
+    assert dialer in text
+    assert "[ro.build.version.sdk]" in text
+    assert "== Clavier et touches ==" in text

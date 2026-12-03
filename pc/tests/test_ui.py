@@ -376,3 +376,22 @@ def test_demo_phases():
     for ph in ("open", "none", "maintenance"):
         adb, phone = demo_adb(ph)
         assert adb.state() in ("device", "none")
+
+
+def test_diagnostic_report(qtbot, ready, tmp_path, monkeypatch):
+    w, _ = ready
+    path = str(tmp_path / "diag.txt")
+    monkeypatch.setattr(w, "pick_report", lambda: path)
+    w.go("security")
+    assert w.btn_diag.isEnabled()
+    w.btn_diag.click()
+    settle(qtbot, w, lambda: any("Rapport enregistré" in t for t in w.toasts.texts()))
+    text = open(path, encoding="utf-8").read()
+    assert "== Gardien ==" in text and "owner=True" in text
+    assert "== Clavier et touches ==" in text
+
+
+def test_diagnostic_needs_phone(qtbot, make_window):
+    w = make_window(FakePhone(state="none"))
+    settle(qtbot, w, lambda: w.seal.state() == "none")
+    assert not w.btn_diag.isEnabled()

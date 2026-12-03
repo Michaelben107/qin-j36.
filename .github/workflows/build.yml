@@ -62,10 +62,18 @@ jobs:
 
   # ------------------------------------------------------------------ vrai Gardien sur émulateur
   emulateur:
-    name: Tests sur émulateur Android 13
+    name: Tests sur émulateur Android ${{ matrix.android }}
     needs: gardien
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - android: "12 (comme le J36)"
+            api: 31
+          - android: "13"
+            api: 33
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -92,7 +100,7 @@ jobs:
           GARDIEN_APK: ${{ github.workspace }}/apks/gardien-test.apk
           TESTAPP_APK: ${{ github.workspace }}/apks/testapp.apk
         with:
-          api-level: 33
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           disable-animations: true
@@ -176,7 +184,7 @@ jobs:
             Téléchargez **QinKosher-J36.zip**, décompressez-le, ouvrez le dossier **QinKosher** et lancez **QinKosher.exe**.
 
             Cette version a passé tous les tests automatiques : appli PC (Linux et Windows), Gardien (JUnit),
-            Gardien réel sur émulateur Android 13, et démarrage de l'exe compilé.
+            Gardien réel sur émulateurs Android 12 (comme le J36) et 13, et démarrage de l'exe compilé.
           files: |
             QinKosher-J36.zip
             apks/gardien.apk
