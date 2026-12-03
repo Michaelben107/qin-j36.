@@ -257,6 +257,8 @@ class Gardien:
             self.adb.shell("settings", "put", "secure", "enabled_notification_listeners", ":".join(services))
         # Android récent : liaison explicite du service.
         self.adb.shell("cmd", "notification", "allow_listener", NOTIF)
+        # Android 13+ : autoriser le Gardien à poster ses notifications neutres.
+        self.adb.shell("pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
 
     def notifications_enabled(self) -> bool:
         cur = self.adb.shell("settings", "get", "secure", "enabled_notification_listeners").out

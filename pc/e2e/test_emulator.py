@@ -313,17 +313,16 @@ def test_07b_discreet_notifications_are_neutral():
     wait_for(lambda: "CONTENU-SECRET" in notif_dump(), timeout=15, what="notif témoin")
     # on rend l'appli discrète
     g.set_discreet([TESTAPP], True)
-    time.sleep(2)
-    sh("service", "call", "notification", "1")  # réveille le listener si besoin
+    sh("pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
     sh("cmd", "notification", "allow_listener", f"{PKG}/{PKG}.NotifHider")
     wait_for(lambda: g.notifications_enabled(), what="listener")
-    sh("am", "start", "-n", f"{TESTAPP}/.MainActivity", "--ez", "notify", "true")
-    time.sleep(1)
-    sh("am", "start", "-n", f"{TESTAPP}/.MainActivity", "--ez", "notify", "true")
+    time.sleep(3)
     def ok():
+        sh("am", "start", "-n", f"{TESTAPP}/.MainActivity", "--ez", "notify", "true")
+        time.sleep(2)
         d = notif_dump()
         return "CONTENU-SECRET" not in d and f"pkg={PKG}" in d
-    wait_for(ok, timeout=20, what="notif neutre")
+    wait_for(ok, timeout=40, every=2, what="notif neutre")
     d = notif_dump()
     assert "CONTENU-SECRET-TEXTE" not in d, "le contenu secret est resté visible"
     assert f"pkg={PKG}" in d, "aucune notification neutre du Gardien"

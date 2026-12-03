@@ -318,6 +318,18 @@ final class Policy {
         }
         putSet(c, "hidden", hidden);
         enforceLauncher(c);
+        grantSelfNotifications(c);
+    }
+
+    /** Android 13+ : le Gardien doit détenir POST_NOTIFICATIONS pour poster les notifs neutres. */
+    static void grantSelfNotifications(Context c) {
+        if (Build.VERSION.SDK_INT < 33) return;
+        try {
+            dpm(c).setPermissionGrantState(admin(c), c.getPackageName(),
+                    "android.permission.POST_NOTIFICATIONS",
+                    DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED);
+        } catch (RuntimeException ignored) {
+        }
     }
 
     // ------------------------------------------------------ discrétion
