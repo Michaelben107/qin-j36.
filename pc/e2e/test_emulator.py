@@ -286,9 +286,22 @@ def notif_dump():
     return sh("dumpsys", "notification", "--noredact")
 
 
-def home_activity():
-    return sh("cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN",
-              "-c", "android.intent.category.HOME")
+def current_focus():
+    out = sh("dumpsys", "window")
+    for line in out.splitlines():
+        if "mCurrentFocus" in line or "mFocusedApp" in line:
+            return line
+    return out
+
+
+def go_home_and_focus():
+    for _ in range(10):
+        sh("input", "keyevent", "3")
+        time.sleep(1.5)
+        f = current_focus()
+        if "Launcher" in f or "launcher" in f.lower() or "Home" in f:
+            return f
+    return current_focus()
 
 
 def test_07b_discreet_notifications_are_neutral():
@@ -319,17 +332,18 @@ def test_07b_discreet_notifications_are_neutral():
 def test_07c_discreet_hides_icon_via_launcher():
     """Rendre une appli discrète fait du Gardien l'écran d'accueil, où l'icône discrète n'apparaît pas."""
     assert g.status().launcher
-    wait_for(lambda: f"{PKG}/{PKG}.Launcher" in home_activity(), timeout=15, what="launcher = accueil")
-    sh("input", "keyevent", "3")
-    time.sleep(2)
+    wait_for(lambda: f"{PKG}/{PKG}.Launcher" in go_home_and_focus(), timeout=30,
+             what="launcher = accueil")
+    time.sleep(1)
     txt = screen_text()
     assert "Appli de test" not in txt, f"l'icône discrète est visible : {txt[:300]}"
+    # une appli autorisée non discrète reste visible sur l'accueil
+    assert "Settings" in txt or "Paramètres" in txt or "Contacts" in txt, f"accueil vide ? {txt[:300]}"
     # on enlève la discrétion : l'accueil repasse au launcher d'origine
     g.set_discreet([TESTAPP], False)
     assert not g.status().launcher
-    wait_for(lambda: f"{PKG}/{PKG}.Launcher" not in home_activity(), timeout=15, what="accueil rendu")
-    sh("input", "keyevent", "3")
-    time.sleep(1)
+    wait_for(lambda: f"{PKG}/{PKG}.Launcher" not in go_home_and_focus(), timeout=30,
+             what="accueil rendu au système")
 
 
 def test_08_other_apps_cannot_command_the_gardien():
