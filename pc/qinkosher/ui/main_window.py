@@ -93,6 +93,7 @@ class MainWindow(QMainWindow):
         self.nav = QButtonGroup(self)
         self.nav_buttons: dict[str, QPushButton] = {}
         for key, text, ic in (("apps", tr("Applications"), "apps"), ("install", tr("Installation"), "install"),
+                              ("discreet", tr("Discrétion"), "incognito"),
                               ("security", tr("Sécurité"), "shield"), ("profiles", tr("Profils"), "layers")):
             b = QPushButton(text)
             b.setObjectName("NavButton")
@@ -147,6 +148,7 @@ class MainWindow(QMainWindow):
         self.pages = QStackedWidget()
         self.page_index: dict[str, int] = {}
         for key, builder in (("apps", self._page_apps), ("install", self._page_install),
+                             ("discreet", self._page_discreet),
                              ("security", self._page_security), ("profiles", self._page_profiles)):
             w = builder()
             self.page_index[key] = self.pages.addWidget(w)
@@ -362,6 +364,143 @@ class MainWindow(QMainWindow):
         scroll.setWidget(holder)
         v.addWidget(scroll, 1)
         return page
+
+    # ---------------------------------------------------------------- Discrétion
+
+    def _page_discreet(self) -> QWidget:
+        page, v, self.discreet_sub = self._page(
+            "Discrétion",
+            "Rendre une appli invisible : son icône n'apparaît plus, mais elle continue de recevoir ses messages.")
+        intro = QFrame()
+        intro.setObjectName("Panel")
+        il = QVBoxLayout(intro)
+        il.setContentsMargins(24, 18, 24, 18)
+        il.setSpacing(6)
+        il.addWidget(label(tr("Comment ça marche"), "SectionTitle"))
+        il.addWidget(label(tr("Une appli discrète est cachée de l'écran d'accueil et ses notifications deviennent "
+                              "neutres (« Nouveau message », sans nom ni contenu). Elle marche normalement ; on y "
+                              "accède en touchant le cadenas de l'écran d'accueil et en tapant le code PIN."),
+                           "Body", wrap=True))
+        v.addWidget(intro)
+        v.addSpacing(14)
+
+        self.launcher_note = QFrame()
+        self.launcher_note.setObjectName("Banner")
+        ln = QHBoxLayout(self.launcher_note)
+        ln.setContentsMargins(16, 12, 16, 12)
+        ni = QLabel()
+        ni.setPixmap(icons.pixmap("alert", "#8A5A12", 18))
+        ln.addWidget(ni, 0, Qt.AlignTop)
+        ln.addSpacing(6)
+        ln.addWidget(label(tr("Dès qu'au moins une appli est discrète, l'écran d'accueil du Gardien remplace "
+                              "celui du téléphone (c'est ce qui permet de cacher l'icône)."), wrap=True), 1)
+        v.addWidget(self.launcher_note)
+        self.launcher_note_gap = QWidget()
+        self.launcher_note_gap.setFixedHeight(14)
+        v.addWidget(self.launcher_note_gap)
+
+        self.discreet_card = QFrame()
+        self.discreet_card.setObjectName("ListCard")
+        dc = QVBoxLayout(self.discreet_card)
+        dc.setContentsMargins(1, 6, 1, 6)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.discreet_host = QWidget()
+        self.discreet_layout = QVBoxLayout(self.discreet_host)
+        self.discreet_layout.setContentsMargins(0, 0, 0, 0)
+        self.discreet_layout.setSpacing(0)
+        self.discreet_hint = label("", "Muted")
+        self.discreet_hint.setAlignment(Qt.AlignCenter)
+        self.discreet_hint.setWordWrap(True)
+        self.discreet_hint.setMinimumHeight(160)
+        self.discreet_layout.addWidget(self.discreet_hint)
+        self.discreet_layout.addStretch()
+        scroll.setWidget(self.discreet_host)
+        dc.addWidget(scroll)
+        v.addWidget(self.discreet_card, 1)
+        self.discreet_rows: dict[str, object] = {}
+        return page
+
+    def _update_discreet(self) -> None:
+        from .widgets import AppRow  # réutilise la ligne (avatar + nom), avec un interrupteur « discret »
+        st = self.status
+        editable = self.editable()
+        for r in self.discreet_rows.values():
+            r.setParent(None)
+            r.deleteLater()
+        self.discreet_rows = {}
+        candidates = [a for a in (st.apps if st else []) if not a.protected and not a.browser and a.allowed] \
+            if st and st.owner else []
+        self.discreet_hint.setVisible(not candidates)
+        if st and st.owner:
+            n = sum(1 for a in st.apps if a.discreet)
+            self.discreet_sub.setText(tr("{n} applis discrètes", n=n) if n != 1
+                                      else tr("1 appli discrète"))
+        else:
+            self.discreet_sub.setText("")
+        if not candidates:
+            self.discreet_hint.setText(
+                tr("Branchez un téléphone protégé par le Gardien pour choisir les applis discrètes.")
+                if self.device != "device" or not (st and st.owner)
+                else tr("Aucune appli à rendre discrète pour l'instant."))
+        else:
+            for i, a in enumerate(candidates):
+                row = self._discreet_row(a, editable)
+                self.discreet_layout.insertWidget(i, row)
+                self.discreet_rows[a.pkg] = row
+        show_note = bool(st and st.owner and any(a.discreet for a in st.apps))
+        self.launcher_note.setVisible(show_note)
+        self.launcher_note_gap.setVisible(show_note)
+
+    def _discreet_row(self, app, editable: bool):
+        from .widgets import Avatar, Toggle
+        row = QFrame()
+        row.setFixedHeight(60)
+        row.setStyleSheet(f"QFrame {{ border-bottom: 1px solid {T.LINE}; }}")
+        lay = QHBoxLayout(row)
+        lay.setContentsMargins(16, 0, 18, 0)
+        lay.setSpacing(14)
+        lay.addWidget(Avatar(app.label, app.pkg))
+        col = QVBoxLayout()
+        col.setSpacing(1)
+        name = QLabel(app.label)
+        name.setFont(T.font(14, 500))
+        pkg = QLabel(app.pkg)
+        pkg.setFont(T.font(11.5))
+        pkg.setStyleSheet(f"color:{T.FAINT}; border:none;")
+        col.addStretch()
+        col.addWidget(name)
+        col.addWidget(pkg)
+        col.addStretch()
+        lay.addLayout(col, 1)
+        tog = Toggle(app.discreet)
+        tog.setEnabled(editable)
+        tog.setToolTip(tr("Appli discrète (icône cachée, notifications neutres)"))
+        tog.toggledByUser.connect(lambda on, p=app.pkg: self.on_discreet(p, on))
+        lay.addWidget(tog)
+        row._toggle = tog
+        return row
+
+    def on_discreet(self, pkg: str, on: bool) -> None:
+        row = self.discreet_rows.get(pkg)
+        name = row and next((a.label for a in (self.status.apps if self.status else []) if a.pkg == pkg), pkg)
+
+        def failed(e):
+            if pkg in self.discreet_rows:
+                self.discreet_rows[pkg]._toggle.setChecked(not on)
+            self.on_error(e)
+
+        def work():
+            self.gardien.set_discreet([pkg], on)
+            return self.gardien.status()
+
+        def done(stt):
+            self.apply_status(stt)
+            msg = "{name} est maintenant discrète." if on else "{name} redevient visible normalement."
+            self.toast(tr(msg, name=name), "ok", 2200)
+
+        self.runner.submit(work, done, failed)
 
     # ---------------------------------------------------------------- Sécurité
 
@@ -601,6 +740,7 @@ class MainWindow(QMainWindow):
         ver = tr("Gardien {v}", v=self.status.version) + "\n" if self.status else ""
         self.side_foot.setText(ver + tr("Appli PC {v}", v=__version__))
         self._update_apps()
+        self._update_discreet()
         self._update_steps()
         ed = self.editable()
         self.btn_add.setEnabled(ed)

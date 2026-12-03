@@ -17,4 +17,9 @@
     <string name="protected_">הטלפון מוגן ✓</string>
     <string name="call_keys_label">מקשים בזמן שיחה</string>
     <string name="call_keys_description">מקשים בזמן שיחה: המקשים 0 עד 9, * ו-# עובדים במסך השיחה (תפריטים קוליים, קודים).</string>
+    <string name="discreet_channel">הודעות דיסקרטיות</string>
+    <string name="discreet_new_message">הודעה חדשה</string>
+    <string name="discreet_tap_to_open">הקישו כדי לפתוח</string>
+    <string name="discreet_service_label">התראות דיסקרטיות</string>
+    <string name="private_apps">אפליקציות פרטיות</string>
 </resources>

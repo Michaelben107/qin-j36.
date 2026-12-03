@@ -421,3 +421,30 @@ def test_switch_language(qtbot, ready, code, title, rtl):
         new.runner.wait(3000)
     finally:
         T.apply_language("fr")
+
+
+# ------------------------------------------------------------------ discrétion
+
+def test_discreet_page(qtbot, ready):
+    w, phone = ready
+    w.go("discreet")
+    settle(qtbot, w, lambda: len(w.discreet_rows) > 3)
+    assert "com.android.chrome" not in w.discreet_rows      # navigateurs exclus
+    assert "com.android.dialer" not in w.discreet_rows      # protégés exclus
+    row = w.discreet_rows["com.android.calculator2"]
+    row._toggle._user_toggle()
+    settle(qtbot, w, lambda: "com.android.calculator2" in phone.discreet)
+    assert any("discrète" in t for t in w.toasts.texts())
+    assert not w.launcher_note.isHidden()
+    assert "1 appli discrète" == w.discreet_sub.text() or "discrète" in w.discreet_sub.text()
+
+
+def test_discreet_toggle_failure_reverts(qtbot, ready):
+    w, phone = ready
+    w.go("discreet")
+    settle(qtbot, w, lambda: len(w.discreet_rows) > 3)
+    phone.locked = True
+    row = w.discreet_rows["com.android.calculator2"]
+    row._toggle._user_toggle()
+    settle(qtbot, w, lambda: any("verrouillé" in t for t in w.toasts.texts()))
+    qtbot.waitUntil(lambda: not w.discreet_rows["com.android.calculator2"]._toggle.isChecked())

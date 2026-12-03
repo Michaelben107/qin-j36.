@@ -282,6 +282,56 @@ def test_07_hide_and_show_for_real():
     assert can_launch(TESTAPP)
 
 
+def notif_dump():
+    return sh("dumpsys", "notification", "--noredact")
+
+
+def home_activity():
+    return sh("cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN",
+              "-c", "android.intent.category.HOME")
+
+
+def test_07b_discreet_notifications_are_neutral():
+    """Une notification d'une appli discrète est remplacée par une neutre, sans son contenu."""
+    assert g.notifications_enabled()
+    sh("pm", "grant", TESTAPP, "android.permission.POST_NOTIFICATIONS")
+    # témoin : sans discrétion, le contenu secret apparaît
+    sh("am", "start", "-n", f"{TESTAPP}/.MainActivity", "--ez", "notify", "true")
+    wait_for(lambda: "CONTENU-SECRET" in notif_dump(), timeout=15, what="notif témoin")
+    # on rend l'appli discrète
+    g.set_discreet([TESTAPP], True)
+    time.sleep(2)
+    sh("service", "call", "notification", "1")  # réveille le listener si besoin
+    sh("cmd", "notification", "allow_listener", f"{PKG}/{PKG}.NotifHider")
+    wait_for(lambda: g.notifications_enabled(), what="listener")
+    sh("am", "start", "-n", f"{TESTAPP}/.MainActivity", "--ez", "notify", "true")
+    time.sleep(1)
+    sh("am", "start", "-n", f"{TESTAPP}/.MainActivity", "--ez", "notify", "true")
+    def ok():
+        d = notif_dump()
+        return "CONTENU-SECRET" not in d and f"pkg={PKG}" in d
+    wait_for(ok, timeout=20, what="notif neutre")
+    d = notif_dump()
+    assert "CONTENU-SECRET-TEXTE" not in d, "le contenu secret est resté visible"
+    assert f"pkg={PKG}" in d, "aucune notification neutre du Gardien"
+
+
+def test_07c_discreet_hides_icon_via_launcher():
+    """Rendre une appli discrète fait du Gardien l'écran d'accueil, où l'icône discrète n'apparaît pas."""
+    assert g.status().launcher
+    wait_for(lambda: f"{PKG}/{PKG}.Launcher" in home_activity(), timeout=15, what="launcher = accueil")
+    sh("input", "keyevent", "3")
+    time.sleep(2)
+    txt = screen_text()
+    assert "Appli de test" not in txt, f"l'icône discrète est visible : {txt[:300]}"
+    # on enlève la discrétion : l'accueil repasse au launcher d'origine
+    g.set_discreet([TESTAPP], False)
+    assert not g.status().launcher
+    wait_for(lambda: f"{PKG}/{PKG}.Launcher" not in home_activity(), timeout=15, what="accueil rendu")
+    sh("input", "keyevent", "3")
+    time.sleep(1)
+
+
 def test_08_other_apps_cannot_command_the_gardien():
     browser = browsers(status())[0].pkg
     sh("am", "start", "-W", "-n", f"{TESTAPP}/.MainActivity", "--es", "attack", browser)

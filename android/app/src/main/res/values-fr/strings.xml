@@ -17,4 +17,9 @@
     <string name="protected_">Téléphone protégé ✓</string>
     <string name="call_keys_label">Touches pendant les appels</string>
     <string name="call_keys_description">Touches du clavier pendant les appels : les touches 0 à 9, * et # fonctionnent sur l\'écran d\'appel (serveurs vocaux, codes).</string>
+    <string name="discreet_channel">Messages discrets</string>
+    <string name="discreet_new_message">Nouveau message</string>
+    <string name="discreet_tap_to_open">Touchez pour ouvrir</string>
+    <string name="discreet_service_label">Notifications discrètes</string>
+    <string name="private_apps">Applications privées</string>
 </resources>

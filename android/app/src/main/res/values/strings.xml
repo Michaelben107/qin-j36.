@@ -17,4 +17,9 @@
     <string name="protected_">Phone protected ✓</string>
     <string name="call_keys_label">Keys during calls</string>
     <string name="call_keys_description">Keypad during calls: keys 0 to 9, * and # work on the call screen (voice menus, codes).</string>
+    <string name="discreet_channel">Discreet messages</string>
+    <string name="discreet_new_message">New message</string>
+    <string name="discreet_tap_to_open">Tap to open</string>
+    <string name="discreet_service_label">Discreet notifications</string>
+    <string name="private_apps">Private apps</string>
 </resources>

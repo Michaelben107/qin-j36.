@@ -24,6 +24,8 @@ _PATHS = {
     "save": '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4"/><path d="M8 20v-6h8v6"/>',
     "open": '<path d="M3.5 7.5V18a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2V9.5a2 2 0 0 0-2-2h-7L9.5 5h-4a2 2 0 0 0-2 2.5z"/>',
     "undo": '<path d="M9 7L4.5 11.5 9 16"/><path d="M4.5 11.5H15a5 5 0 0 1 0 10h-3"/>',
+    "incognito": '<path d="M5 11l1.4-4.2A2 2 0 0 1 8.3 5.4h7.4a2 2 0 0 1 1.9 1.4L19 11"/><path d="M3.5 11.5h17"/>'
+               '<circle cx="8" cy="15" r="2.6"/><circle cx="16" cy="15" r="2.6"/><path d="M10.4 14.6c.8-.5 2.4-.5 3.2 0"/>',
     "usb": '<path d="M12 3v15"/><path d="M9.5 5.5L12 3l2.5 2.5"/><path d="M12 13l-4-3V8"/><path d="M12 15l4-3v-2"/>'
            '<circle cx="12" cy="19.5" r="1.8"/>',
     "phone": '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',

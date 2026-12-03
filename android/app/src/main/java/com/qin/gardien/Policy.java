@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.content.IntentFilter;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Build;
@@ -316,6 +317,40 @@ final class Policy {
             }
         }
         putSet(c, "hidden", hidden);
+        enforceLauncher(c);
+    }
+
+    // ------------------------------------------------------ discrétion
+
+    static boolean launcherOn(Context c) {
+        return !getSet(c, "discreet").isEmpty() || prefs(c).getBoolean("launcher", false);
+    }
+
+    /** Active ou non l'écran d'accueil du Gardien (nécessaire pour cacher des icônes). */
+    static void enforceLauncher(Context c) {
+        if (!isOwner(c)) return;
+        boolean on = launcherOn(c);
+        ComponentName launcher = new ComponentName(c, Launcher.class);
+        c.getPackageManager().setComponentEnabledSetting(launcher,
+                on ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                   : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP);
+        DevicePolicyManager d = dpm(c);
+        ComponentName a = admin(c);
+        if (on) {
+            IntentFilter home = new IntentFilter(Intent.ACTION_MAIN);
+            home.addCategory(Intent.CATEGORY_HOME);
+            home.addCategory(Intent.CATEGORY_DEFAULT);
+            try {
+                d.addPersistentPreferredActivity(a, home, launcher);
+            } catch (RuntimeException ignored) {
+            }
+        } else {
+            try {
+                d.clearPackagePersistentPreferredActivities(a, c.getPackageName());
+            } catch (RuntimeException ignored) {
+            }
+        }
     }
 
     /** État complet pour l'appli PC, en JSON encodé en base64. */
@@ -330,6 +365,7 @@ final class Policy {
             o.put("maint_until", maintenanceUntil(c));
             o.put("maint_left_ms", maintenanceLeft(c));
             o.put("debug", BuildConfig.DEBUG);
+            o.put("launcher", launcherOn(c));
             PackageManager pm = c.getPackageManager();
             try {
                 o.put("version", pm.getPackageInfo(c.getPackageName(), 0).versionName);
@@ -337,6 +373,7 @@ final class Policy {
             }
 
             Set<String> allow = getSet(c, "allow");
+            Set<String> discreet = getSet(c, "discreet");
             Set<String> browsers = browsers(c);
             Set<String> keep = alwaysVisible(c);
             Set<String> all = new TreeSet<>(launchable(c));
@@ -367,6 +404,7 @@ final class Policy {
                 x.put("browser", browsers.contains(p));
                 x.put("system", (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0);
                 x.put("protected", keep.contains(p));
+                x.put("discreet", discreet.contains(p));
                 arr.put(x);
             }
             o.put("apps", arr);

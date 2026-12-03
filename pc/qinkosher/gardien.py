@@ -20,6 +20,7 @@ RECEIVER = f"{PKG}/.CommandReceiver"
 ACTION = f"{PKG}.CMD"
 ADMIN = f"{PKG}/.AdminReceiver"
 CALL_KEYS = f"{PKG}/{PKG}.CallKeysService"
+NOTIF = f"{PKG}/{PKG}.NotifHider"
 
 PKG_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$", re.ASCII)
 PIN_RE = re.compile(r"^[0-9]{4,12}$")
@@ -55,6 +56,7 @@ class AppInfo:
     browser: bool = False
     system: bool = False
     protected: bool = False
+    discreet: bool = False
 
     @property
     def kind(self) -> str:
@@ -75,6 +77,7 @@ class Status:
     maintenance: bool = False
     maint_left_ms: int = 0
     version: str = "?"
+    launcher: bool = False
     error: str = ""
     apps: list[AppInfo] = field(default_factory=list)
 
@@ -92,6 +95,7 @@ class Status:
                 browser=bool(a.get("browser")),
                 system=bool(a.get("system")),
                 protected=bool(a.get("protected")),
+                discreet=bool(a.get("discreet")),
             ))
         apps.sort(key=lambda x: (not x.allowed, x.label.lower()))
         return cls(
@@ -101,6 +105,7 @@ class Status:
             maintenance=bool(d.get("maintenance")),
             maint_left_ms=int(d.get("maint_left_ms") or 0),
             version=str(d.get("version") or "?"),
+            launcher=bool(d.get("launcher")),
             error=str(d.get("error") or ""),
             apps=apps,
         )
@@ -238,6 +243,25 @@ class Gardien:
     def init_defaults(self) -> None:
         self.send("INIT")
 
+    def set_discreet(self, pkgs: Iterable[str], discreet: bool) -> None:
+        pkgs = validate_packages(pkgs)
+        if pkgs:
+            self.send("DISCREET" if discreet else "UNDISCREET", ",".join(pkgs))
+
+    def enable_notifications(self) -> None:
+        """Autorise le service de notifications discrètes (réglage secure, via le PC)."""
+        cur = self.adb.shell("settings", "get", "secure", "enabled_notification_listeners").out.strip()
+        services = [x for x in cur.split(":") if x and x != "null"]
+        if NOTIF not in services:
+            services.append(NOTIF)
+            self.adb.shell("settings", "put", "secure", "enabled_notification_listeners", ":".join(services))
+        # Android récent : liaison explicite du service.
+        self.adb.shell("cmd", "notification", "allow_listener", NOTIF)
+
+    def notifications_enabled(self) -> bool:
+        cur = self.adb.shell("settings", "get", "secure", "enabled_notification_listeners").out
+        return NOTIF in cur
+
     def lock(self) -> None:
         """Le verrouillage coupe ADB : une absence de réponse est normale."""
         try:
@@ -286,9 +310,11 @@ class Gardien:
         self.set_pin(pin)
         progress(75, tr("Application de la liste par défaut…"))
         self.init_defaults()
-        progress(85, tr("Activation des touches pendant les appels…"))
+        progress(82, tr("Activation des touches pendant les appels…"))
         self.enable_call_keys()
-        progress(90, tr("Vérification…"))
+        progress(88, tr("Activation des notifications discrètes…"))
+        self.enable_notifications()
+        progress(92, tr("Vérification…"))
         st = self.status()
         if not (st and st.owner and st.pin):
             raise GardienError(tr("La vérification a échoué : le Gardien n'est pas actif."))

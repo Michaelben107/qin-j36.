@@ -76,6 +76,30 @@ public class CommandReceiver extends BroadcastReceiver {
                     Policy.applyVisibility(c);
                     break;
 
+                case "DISCREET": {
+                    // Icône cachée + notifications neutres. L'appli reste autorisée (elle fonctionne).
+                    Set<String> discreet = Policy.getSet(c, "discreet");
+                    Set<String> allow = Policy.getSet(c, "allow");
+                    for (String p : Pin.packages(arg)) {
+                        discreet.add(p);
+                        allow.add(p);
+                    }
+                    Policy.putSet(c, "discreet", discreet);
+                    Policy.putSet(c, "allow", allow);
+                    Policy.applyVisibility(c);
+                    break;
+                }
+
+                case "UNDISCREET": {
+                    Set<String> discreet = Policy.getSet(c, "discreet");
+                    Set<String> removed = new HashSet<>(Pin.packages(arg));
+                    discreet.removeAll(removed);
+                    Policy.putSet(c, "discreet", discreet);
+                    NotifHider.clearFor(c, removed);
+                    Policy.applyVisibility(c);
+                    break;
+                }
+
                 case "LOCK":
                     if (!Policy.hasPin(c)) {
                         reply(0, "Definissez d'abord un PIN");

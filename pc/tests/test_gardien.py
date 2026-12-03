@@ -273,3 +273,36 @@ def test_status_payload_is_base64_json(installed, adb):
     res = adb.broadcast("com.qin.gardien/.CommandReceiver", "com.qin.gardien.CMD", {"cmd": "STATUS"})
     payload = json.loads(base64.b64decode(res.data))
     assert payload["owner"] is True
+
+
+# ------------------------------------------------------------ discrétion
+
+def test_discreet_marks_and_keeps_app_allowed(installed, gardien, phone):
+    gardien.set_discreet(["com.whatsapp"] if "com.whatsapp" in phone.apps else ["com.duoqin.music"], True)
+    pkg = "com.whatsapp" if "com.whatsapp" in phone.apps else "com.duoqin.music"
+    assert pkg in phone.discreet
+    assert pkg in phone.allow            # reste autorisée : elle fonctionne
+    assert pkg not in phone.hidden       # pas cachée au sens « désactivée »
+    st = gardien.status()
+    assert next(a for a in st.apps if a.pkg == pkg).discreet
+    assert st.launcher                   # l'écran d'accueil s'active
+
+
+def test_undiscreet(installed, gardien, phone):
+    gardien.set_discreet(["com.duoqin.music"], True)
+    assert phone.discreet == {"com.duoqin.music"}
+    gardien.set_discreet(["com.duoqin.music"], False)
+    assert phone.discreet == set()
+    assert not gardien.status().launcher
+
+
+def test_discreet_rejects_bad_names(installed, gardien):
+    with pytest.raises(GardienError):
+        gardien.set_discreet(["rm -rf /"], True)
+
+
+def test_first_install_enables_notifications(phone, adb, gardien, gardien_apk):
+    adb.state()
+    gardien.first_install(gardien_apk, "1234")
+    assert gardien.notifications_enabled()
+    assert "com.qin.gardien/com.qin.gardien.NotifHider" in phone.secure["enabled_notification_listeners"]

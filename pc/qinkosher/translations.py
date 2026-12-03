@@ -293,6 +293,7 @@ _("Le Gardien devient propriétaire du téléphone…", "Making the Guardian the
 _("Enregistrement du code PIN…", "Saving the PIN…", "שומר את הקוד…")
 _("Application de la liste par défaut…", "Applying the default list…", "מחיל את רשימת ברירת המחדל…")
 _("Activation des touches pendant les appels…", "Turning on keys during calls…", "מפעיל מקשים בזמן שיחה…")
+_("Activation des notifications discrètes…", "Turning on discreet notifications…", "מפעיל התראות דיסקרטיות…")
 _("Vérification…", "Checking…", "בודק…")
 _("Terminé ✓", "Done ✓", "הסתיים ✓")
 _("Terminé", "Done", "הסתיים")
@@ -314,5 +315,35 @@ _("Définissez d'abord un code PIN.", "Set a PIN first.", "הגדירו קודם
 _("Profil illisible : {e}", "Unreadable profile: {e}", "פרופיל לא קריא: {e}")
 _("Ce fichier n'est pas un profil Qin.", "This file isn't a Qin profile.", "הקובץ הזה אינו פרופיל Qin.")
 _("Le profil est vide.", "The profile is empty.", "הפרופיל ריק.")
+
+# ------------------------------------------------------------------ Discrétion
+_("Discrétion", "Discretion", "דיסקרטיות")
+_("Rendre une appli invisible : son icône n'apparaît plus, mais elle continue de recevoir ses messages.",
+  "Make an app invisible: its icon is gone, but it keeps receiving its messages.",
+  "להפוך אפליקציה לבלתי נראית: הסמל נעלם, אבל היא ממשיכה לקבל הודעות.")
+_("Comment ça marche", "How it works", "איך זה עובד")
+_("Une appli discrète est cachée de l'écran d'accueil et ses notifications deviennent neutres (« Nouveau "
+  "message », sans nom ni contenu). Elle marche normalement ; on y accède en touchant le cadenas de l'écran "
+  "d'accueil et en tapant le code PIN.",
+  "A discreet app is hidden from the home screen and its notifications become neutral (“New message”, no name "
+  "or content). It works normally; you reach it by tapping the lock on the home screen and entering the PIN.",
+  "אפליקציה דיסקרטית מוסתרת ממסך הבית וההתראות שלה הופכות נייטרליות („הודעה חדשה”, בלי שם ובלי תוכן). היא "
+  "עובדת רגיל; מגיעים אליה בלחיצה על המנעול במסך הבית והקלדת הקוד.")
+_("Dès qu'au moins une appli est discrète, l'écran d'accueil du Gardien remplace celui du téléphone (c'est ce "
+  "qui permet de cacher l'icône).",
+  "As soon as at least one app is discreet, the Guardian's home screen replaces the phone's (that's what lets "
+  "it hide the icon).",
+  "ברגע שלפחות אפליקציה אחת דיסקרטית, מסך הבית של השומר מחליף את זה של הטלפון (זה מה שמאפשר להסתיר את הסמל).")
+_("{n} applis discrètes", "{n} discreet apps", "{n} אפליקציות דיסקרטיות")
+_("1 appli discrète", "1 discreet app", "אפליקציה דיסקרטית אחת")
+_("Branchez un téléphone protégé par le Gardien pour choisir les applis discrètes.",
+  "Connect a phone protected by the Guardian to choose the discreet apps.",
+  "חברו טלפון שמוגן על ידי השומר כדי לבחור את האפליקציות הדיסקרטיות.")
+_("Aucune appli à rendre discrète pour l'instant.", "No app to make discreet for now.",
+  "אין כרגע אפליקציה להפוך לדיסקרטית.")
+_("Appli discrète (icône cachée, notifications neutres)", "Discreet app (hidden icon, neutral notifications)",
+  "אפליקציה דיסקרטית (סמל מוסתר, התראות נייטרליות)")
+_("{name} est maintenant discrète.", "{name} is now discreet.", "{name} עכשיו דיסקרטית.")
+_("{name} redevient visible normalement.", "{name} is visible normally again.", "{name} שוב גלויה כרגיל.")
 
 TEXTS = T

@@ -66,6 +66,8 @@ class FakePhone:
     maint_until: float = 0.0
     allow: set[str] = field(default_factory=set)
     hidden: set[str] = field(default_factory=set)
+    discreet: set[str] = field(default_factory=set)
+    launcher: bool = False
     latency: float = 0.0
     calls: list[list[str]] = field(default_factory=list)
     secure: dict[str, str] = field(default_factory=dict)
@@ -122,10 +124,12 @@ class FakePhone:
                 "pkg": p, "label": a.label, "allowed": p in self.allow or p in keep,
                 "visible": p not in self.hidden, "browser": a.browser, "system": a.system,
                 "protected": p in keep,
+                "discreet": p in self.discreet,
             })
         left = max(0, int((self.maint_until - time.time()) * 1000))
         return {"owner": self.owner, "locked": self.locked, "pin": self.pin is not None,
-                "maintenance": self.maintenance, "maint_left_ms": left, "version": "1.0.test", "apps": apps}
+                "maintenance": self.maintenance, "maint_left_ms": left, "version": "1.0.test",
+                "launcher": bool(self.discreet) or self.launcher, "apps": apps}
 
     # ------------------------------------------------------------ adb
 
@@ -241,6 +245,13 @@ class FakePhone:
             self.allow = set(pkgs) | {PKG}
             self.apply()
         elif cmd == "APPLY":
+            self.apply()
+        elif cmd == "DISCREET":
+            self.discreet |= set(pkgs)
+            self.allow |= set(pkgs)
+            self.apply()
+        elif cmd == "UNDISCREET":
+            self.discreet -= set(pkgs)
             self.apply()
         elif cmd == "LOCK":
             if self.pin is None:
