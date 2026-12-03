@@ -172,35 +172,51 @@ def test_05_dialer_can_never_be_hidden():
                                          "-a", "android.intent.action.DIAL", "-d", "tel:123")
 
 
-def test_05b_keypad_works_during_a_call():
-    """Le bug du J36 : pendant un appel, les touches 1, 2, # du clavier doivent arriver à l'écran d'appel."""
-    assert g.call_keys_enabled()
-    wait_for(lambda: "com.qin.gardien" in sh("dumpsys", "accessibility"), what="service touches actif")
+def _call_and_press(keys, number="0612345678"):
+    """Appelle, fait décrocher, appuie sur de vraies touches matérielles, raccroche."""
     wake()
-    number = "0612345678"
     sh("am", "start", "-a", "android.intent.action.CALL", "-d", f"tel:{number}")
     time.sleep(5)
     adb.run("emu", "gsm", "accept", number)
-    wait_for(lambda: "MODE_IN_CALL" in sh("dumpsys", "audio") or "mode: IN_CALL" in sh("dumpsys", "audio")
-             or "STATE_ACTIVE" in sh("dumpsys", "telecom") or "ACTIVE" in sh("dumpsys", "telecom"),
-             timeout=20, what="appel actif")
+    wait_for(lambda: "state=ACTIVE" in sh("dumpsys", "telecom"), timeout=20, what="appel actif")
     time.sleep(2)
     sh("logcat", "-c")
     # Vraies touches matérielles (console de l'émulateur), comme le clavier du J36.
     # (« input keyevent » ne passe pas par le même chemin que le vrai clavier.)
-    for key in ("KEY_1", "KEY_2", "KEY_3"):
-        adb.run("emu", "event", "send", f"EV_KEY:{key}:1")
-        adb.run("emu", "event", "send", f"EV_KEY:{key}:0")
+    for key in keys:
+        adb.run("emu", "event", "send", f"EV_KEY:KEY_{key}:1")
+        adb.run("emu", "event", "send", f"EV_KEY:KEY_{key}:0")
         time.sleep(1.2)
     text = screen_text().replace(" ", "")
-    telecom = sh("dumpsys", "telecom")
     log = sh("logcat", "-d", "-s", "QinCallKeys:*")
-    print(log)
     adb.run("emu", "gsm", "cancel", number)
-    sh("input", "keyevent", "6")
     time.sleep(2)
     sh("input", "keyevent", "3")
-    assert "123" in text or telecom.count("DTMF") >= 3, f"écran : {text[:400]}\njournal : {log[-1500:]}"
+    time.sleep(1)
+    return text, log
+
+
+def _service_bound(on: bool):
+    wait_for(lambda: ("com.qin.gardien/com.qin.gardien.CallKeysService" in
+                      sh("settings", "get", "secure", "enabled_accessibility_services")) == on,
+             what="réglage accessibilité")
+    time.sleep(3)
+
+
+def test_05b_keypad_during_call_bug_exists_without_the_service():
+    """Témoin : sans le service, les touches du clavier ne font rien pendant un appel (le bug du J36)."""
+    sh("settings", "put", "secure", "enabled_accessibility_services", "null")
+    _service_bound(False)
+    text, _ = _call_and_press(["4", "5", "6"])
+    assert "456" not in text, f"l'émulateur gère déjà les touches : test non significatif ({text[:200]})"
+
+
+def test_05c_keypad_during_call_fixed_by_the_service():
+    g.enable_call_keys()
+    _service_bound(True)
+    text, log = _call_and_press(["1", "2", "3"])
+    assert "123" in text, f"écran : {text[:400]}\njournal : {log[-1500:]}"
+    assert "pavé" in log, log
 
 
 def test_06_install_app_from_pc_is_allowed():
