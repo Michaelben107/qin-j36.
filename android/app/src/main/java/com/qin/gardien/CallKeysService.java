@@ -37,6 +37,10 @@ public class CallKeysService extends AccessibilityService {
     protected void onServiceConnected() {
         Log.i(TAG, "service actif");
     }
+
+    private static void log(String msg) {
+        if (BuildConfig.DEBUG) Log.i(TAG, msg);
+    }
     /** Touches dont on a « avalé » l'appui : on avale aussi leur relâchement, et seulement elles. */
     private final java.util.Set<Integer> consumed = new java.util.HashSet<>();
 
@@ -51,34 +55,35 @@ public class CallKeysService extends AccessibilityService {
 
     @Override
     protected boolean onKeyEvent(KeyEvent e) {
-        if (e.getAction() == KeyEvent.ACTION_DOWN) Log.d(TAG, "clé " + e.getKeyCode() + " source=" + e.getSource());
         String digit = digitFor(e.getKeyCode());
         if (digit == null) return false;
         boolean call = inCall();
-        if (e.getAction() == KeyEvent.ACTION_DOWN) Log.i(TAG, "touche " + digit + " appel=" + call);
+        // Journal seulement dans la version de test, et seulement pendant un appel
+        // (jamais les touches tapées ailleurs, comme le PIN).
+        if (call && e.getAction() == KeyEvent.ACTION_DOWN) log("touche " + digit);
         if (e.getAction() == KeyEvent.ACTION_UP) return consumed.remove(e.getKeyCode());
         if (!call || e.getAction() != KeyEvent.ACTION_DOWN) return false;
         if (e.getRepeatCount() > 0) return consumed.contains(e.getKeyCode());
         if (press(digit)) {
-            Log.i(TAG, "pavé : " + digit);
+            log("pavé : " + digit);
             consumed.add(e.getKeyCode());
             return true;
         }
         // Pavé fermé : on l'ouvre, puis on réessaie (le pavé met un instant à s'afficher).
         if (openDialpad()) {
-            Log.i(TAG, "pavé ouvert");
+            log("pavé ouvert");
             retryPress(digit, 0);
             consumed.add(e.getKeyCode());
             return true;
         }
-        Log.w(TAG, "écran d'appel introuvable");
+        log("écran d'appel introuvable");
         return false;
     }
 
     private void retryPress(String digit, int attempt) {
         handler.postDelayed(() -> {
             boolean ok = press(digit);
-            Log.i(TAG, "pavé (après ouverture) : " + digit + " essai " + attempt + " " + ok);
+            log("pavé (après ouverture) : " + digit + " essai " + attempt + " " + ok);
             if (!ok && attempt < 5) retryPress(digit, attempt + 1);
         }, 150L * (attempt + 1));
     }
