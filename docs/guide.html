@@ -78,6 +78,7 @@
   .box ul{list-style:none;display:flex;flex-direction:column;gap:7px}
   .box li{font-size:13.5px;color:#44506B;padding-inline-start:22px;position:relative}
   .box li::before{content:"";position:absolute;inset-inline-start:0;top:8px;width:7px;height:7px;border-radius:2px}
+  .box p{font-size:13.5px;color:#44506B}
   .yes li::before{background:var(--green)}
   .no li::before{background:#C2492F}
 
@@ -149,6 +150,16 @@
   </div>
 </section>
 
+<section class="wrap">
+  <h2 class="title" data-t="simTitle">Quelle carte SIM demander</h2>
+  <p class="sub" data-t="simIntro">L'application filtre le téléphone quelle que soit la SIM.</p>
+  <div class="two">
+    <div class="box yes"><h3 data-t="simWorksT">✓ Marche tout de suite</h3><p data-t="simWorksB"></p></div>
+    <div class="box no"><h3 data-t="simLockedT">✕ Ne marche pas encore</h3><p data-t="simLockedB"></p></div>
+  </div>
+  <div class="note" data-t="simAsk" style="margin-top:14px"></div>
+</section>
+
 <section class="wrap faq">
   <h2 class="title" data-t="faqTitle">Questions fréquentes</h2>
   <p class="sub">&nbsp;</p>
@@ -184,6 +195,13 @@ const S = {
     doesTitle:"✓ Elle fait", dontTitle:"✕ Elle ne fait pas",
     does:["Cache les navigateurs : les liens web ne s'ouvrent pas","Bloque l'installation d'applications depuis le téléphone","Empêche la réinitialisation et le mode développeur","Laisse les touches marcher pendant un appel","Interface en hébreu, français et anglais"],
     dont:["Ne modifie pas l'IMEI du téléphone","Ne débloque pas une carte SIM cachère","Ne remplace pas une approbation officielle","Ne fonctionne pas sans l'étape sur ordinateur"],
+    simTitle:"Quelle carte SIM demander",
+    simIntro:"L'application filtre le téléphone quelle que soit la SIM. La seule chose qui dépend de l'opérateur, c'est si ta SIM cachère accepte de marcher dans ce téléphone.",
+    simWorksT:"✓ Marche tout de suite",
+    simWorksB:"Une SIM cachère filtrée au niveau du réseau : numéro cachère, mais qui fonctionne dans n'importe quel téléphone. On la met, on installe l'application, c'est bon.",
+    simLockedT:"✕ Ne marche pas encore",
+    simLockedB:"Une SIM verrouillée à un appareil approuvé par le comité ne fonctionne que dans les téléphones de leur liste. Il faut alors demander à l'opérateur l'autre type de SIM.",
+    simAsk:"À demander à l'opérateur : une SIM cachère qui n'est PAS verrouillée à un appareil précis. Avec elle, n'importe quel téléphone + cette application fonctionne — sans toucher à l'IMEI.",
     faqTitle:"Questions fréquentes",
     faq:[
       ["Faut-il payer quelque chose ?","Non. L'application est gratuite. Vous pouvez la donner à qui vous voulez."],
@@ -216,6 +234,13 @@ const S = {
     doesTitle:"✓ It does", dontTitle:"✕ It doesn't",
     does:["Hides browsers: web links won't open","Blocks installing apps from the phone","Prevents factory reset and developer mode","Keeps the keypad working during a call","Interface in Hebrew, French and English"],
     dont:["Doesn't change the phone's IMEI","Doesn't unblock a kosher SIM card","Doesn't replace an official approval","Doesn't work without the computer step"],
+    simTitle:"Which SIM card to ask for",
+    simIntro:"The app filters the phone whatever the SIM. The only thing that depends on the carrier is whether your kosher SIM agrees to work in this phone.",
+    simWorksT:"✓ Works right away",
+    simWorksB:"A kosher SIM filtered at the network level: kosher number, but works in any phone. Put it in, install the app, done.",
+    simLockedT:"✕ Doesn't work yet",
+    simLockedB:"A SIM locked to a committee-approved device only works in the phones on their list. Then you ask the carrier for the other type of SIM.",
+    simAsk:"Ask the carrier: a kosher SIM that is NOT locked to a specific device. With it, any phone + this app works — without touching the IMEI.",
     faqTitle:"Frequently asked questions",
     faq:[
       ["Do I have to pay anything?","No. The app is free. You can give it to anyone."],
@@ -248,6 +273,13 @@ const S = {
     doesTitle:"✓ היא עושה", dontTitle:"✕ היא לא עושה",
     does:["מסתירה דפדפנים: קישורים לא נפתחים","חוסמת התקנת אפליקציות מהטלפון","מונעת איפוס ומצב מפתחים","משאירה את המקשים פעילים בזמן שיחה","ממשק בעברית, צרפתית ואנגלית"],
     dont:["לא משנה את ה-IMEI של הטלפון","לא משחררת כרטיס SIM כשר","לא מחליפה אישור רשמי","לא עובדת בלי השלב במחשב"],
+    simTitle:"איזה כרטיס SIM לבקש",
+    simIntro:"האפליקציה מסננת את הטלפון בלי קשר ל-SIM. הדבר היחיד שתלוי בחברת הסלולר הוא אם ה-SIM הכשר שלך מסכים לעבוד בטלפון הזה.",
+    simWorksT:"✓ עובד מיד",
+    simWorksB:"כרטיס SIM כשר שמסונן ברמת הרשת: מספר כשר, אבל עובד בכל טלפון. מכניסים אותו, מתקינים את האפליקציה, וזהו.",
+    simLockedT:"✕ עדיין לא עובד",
+    simLockedB:"SIM שנעול למכשיר מאושר ועדה עובד רק בטלפונים שברשימה שלהם. אז צריך לבקש מחברת הסלולר את הסוג השני של SIM.",
+    simAsk:"לבקש מחברת הסלולר: כרטיס SIM כשר שאינו נעול למכשיר מסוים. איתו, כל טלפון + האפליקציה הזאת עובדים — בלי לגעת ב-IMEI.",
     faqTitle:"שאלות נפוצות",
     faq:[
       ["צריך לשלם משהו?","לא. האפליקציה חינמית. אפשר לתת אותה לכל אחד."],
